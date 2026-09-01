@@ -17,7 +17,7 @@
     "http-server": "^14.1.0",
     "jsmidgen": "^0.1.5",
     "open-range": "^0.2.0",
-    "peprn": "^0.4.12",
+    "peprn": "1.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "rxjs": "^7.8.2",
@@ -32,6 +32,7 @@
   "devDependencies": {
     "@types/deep-equal": "^1.0.4",
     "@types/isomorphic-fetch": "^0.0.36",
+    "@types/node": "^26.4.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "concurrently": "^8.2.2",

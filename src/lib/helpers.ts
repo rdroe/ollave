@@ -1,4 +1,3 @@
-import { isNumber } from 'peprn/util'
 
 // Removed schema imports to break circular dependency
 import { mem } from '../core/mem'
@@ -23,6 +22,19 @@ export const isStringNumNum = (arr: any[]): arr is [string, number, number] => {
   const [a, b, c] = arr
   return isString(a) && isNum(b) && isNum(c)
 }
+
+/**
+ * peprn 0.4.x's `isNumber`, reproduced exactly.
+ *
+ * NOT replaced with `util/common.ts`'s `peprnIsNum`, which tests
+ * `!isNaN(Number(arg))`. That is looser: it accepts `'1e5'`, `'0x10'` and
+ * `'Infinity'`, all of which this regex rejects. The difference is reachable —
+ * `randId` builds ids from hex characters, so `'1e5'` is a string this can
+ * actually be asked about, and `addNote`/`addChord` run bar indexes through it.
+ * Keeping the old rule keeps the migration behaviour-preserving.
+ */
+const isNumber = (arg: string): boolean =>
+  arg.match(/^(-{0,1}[0-9]*\.[0-9]+|^-{0,1}[0-9]+)$/) !== null
 
 export const peprnIsNum = (arg: string | number) => {
   return typeof arg === 'number' || isNumber(arg)

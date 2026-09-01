@@ -1,4 +1,4 @@
-import fakeCli from 'peprn/fakeCli'
+import fakeCli from './peprnApp'
 import { Chord, Note, Mode, Scale, Collection } from 'tonal'
 
 import { bassOf, edgeChord, edgeFigure, figuredRoman } from './figuredBass'

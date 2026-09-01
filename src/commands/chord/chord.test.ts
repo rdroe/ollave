@@ -1,4 +1,6 @@
 import { createApp } from 'peprn/node'
+
+import { registerApp } from '../../lib/peprnApp'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { mem } from '../../core/mem'
@@ -363,7 +365,10 @@ describe('chord progressions', () => {
   // registers a real peprn app carrying the module — the same wiring myapp.ts
   // does — and drives the library function through the CLI it always assumed.
   it('makes getTriadByRomanNumeral work', async () => {
-    await createApp({ id: 'cli', modules: { chord } } as never)
+    // peprn 1.0 returns the handle instead of stashing it in a singleton, so
+    // it has to be registered before `fakeCli` can reach it — the same wiring
+    // myapp.ts does.
+    registerApp(await createApp({ id: 'cli', modules: { chord } } as never))
 
     expect(await getTriadByRomanNumeral('A', 'minor', 'Im')).toBe('Am')
     expect(await getTriadByRomanNumeral('A', 'minor', 'V')).toBe('E')
@@ -373,7 +378,10 @@ describe('chord progressions', () => {
   })
 
   it('getTriadByRomanNumeral still throws for an absent roman numeral', async () => {
-    await createApp({ id: 'cli', modules: { chord } } as never)
+    // peprn 1.0 returns the handle instead of stashing it in a singleton, so
+    // it has to be registered before `fakeCli` can reach it — the same wiring
+    // myapp.ts does.
+    registerApp(await createApp({ id: 'cli', modules: { chord } } as never))
     await expect(
       getTriadByRomanNumeral('A', 'minor', 'bIX')
     ).rejects.toThrow('Could not find triad for roman numeral bIX')

@@ -1,5 +1,7 @@
 import { createApp } from 'peprn/browser'
 
+import { registerApp } from './lib/peprnApp'
+
 import { addChord, addNote, arrange, chord, copy, debug, phase, song, tempo } from './commands'
 import {
   deleteAllSongsAndTracks,
@@ -39,7 +41,9 @@ if (location.pathname.includes('songGanttChart')) {
       updateTestMode(true)
       document.body.style.backgroundColor = 'blue'
       document.body.style.color = 'white'
-      createApp({
+      // peprn 1.0 hands the app back instead of keeping it in a singleton, so
+      // ollave holds it — `fakeCli` has nothing to run against otherwise.
+      void createApp({
         id: 'cli',
         init: async () => {
           await songInit()
@@ -62,7 +66,7 @@ if (location.pathname.includes('songGanttChart')) {
           testReadableRange: testReadableRange,
           testRangeUtil: testRangeUtil,
         },
-      })
+      }).then(registerApp)
     }
   }
 }

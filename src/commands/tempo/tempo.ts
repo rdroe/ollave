@@ -1,4 +1,4 @@
-import { Module } from 'peprn/util'
+import type { Module } from 'peprn'
 
 import { mem } from '../../core/mem'
 import {
@@ -17,7 +17,13 @@ export default {
       '825': 'Change the speed of the track 120 * .12 (the max)',
     },
   },
-  fn: async ({ positionalNonCommands: [speed], addSlider = true }) => {
+  fn: async ({ args }) => {
+    // peprn 1.0: the flat arg bag is gone. Positionals live under
+    // `positional` (as `unknown`, hence the guard below doing real work now),
+    // and options are namespaced under `options` instead of sitting at the top
+    // level alongside them.
+    const [speed] = args.positional
+    const addSlider = args.options.addSlider ?? true
     if (typeof speed !== 'number') throw new Error('Speed must be a number')
     setAirSpeed(speed)
     const currTick = exportableTick()

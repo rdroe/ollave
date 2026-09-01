@@ -1,4 +1,4 @@
-import { ParsedCli } from 'peprn/util'
+import type { LegacyParsedCli } from './legacyCli'
 import { Scale } from 'tonal'
 import { z } from 'zod'
 
@@ -34,7 +34,7 @@ const isNoteCnt = (str: string | number) => {
 export const notesByBarArraySchema = z.array(noteByBarSchema)
 
 export const shiftDollarEntity = (
-  dollar: ParsedCli['positionalNonCommands']
+  dollar: LegacyParsedCli['positionalNonCommands']
 ) => {
   const err = '"bar" or "phase" or "tag" is required'
   const phaseOrBarOrTag = z
@@ -47,8 +47,8 @@ export const shiftDollarEntity = (
 }
 
 export const getNotesByEntity = (
-  dollar: ParsedCli['positionalNonCommands'],
-  positionalNonCommands: ParsedCli['positionalNonCommands']
+  dollar: LegacyParsedCli['positionalNonCommands'],
+  positionalNonCommands: LegacyParsedCli['positionalNonCommands']
 ) => {
   const phaseOrBar = shiftDollarEntity(dollar)
   const entityName = z.string().parse(dollar.shift())
@@ -191,7 +191,7 @@ export const parseDelayMatrixRow = (
 }
 
 export const prepDelayMatrix = (
-  positionalNonCommands: ParsedCli['positionalNonCommands']
+  positionalNonCommands: LegacyParsedCli['positionalNonCommands']
 ): [noteIdx: string, row: (string | number)[]][] => {
   const countArrs = positionalNonCommands.reduce(
     (accum: number[], curr: string | number, idx: number) => {

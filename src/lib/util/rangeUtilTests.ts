@@ -1,5 +1,6 @@
 // Unit tests for rangeUtil
-import { Module, ParsedCli } from 'peprn/util'
+import type { Module } from 'peprn'
+import type { LegacyParsedCli } from './legacyCli'
 import {
   accessConversionStore,
   conversionStore,
@@ -35,7 +36,7 @@ const testRangeStore: {
 export const testRangeInner: Module = {
   fn: ({
     'peprn:ancestralDepth': ancestralDepth,
-  }: ParsedCli & {
+  }: LegacyParsedCli & {
     'peprn:ancestralDepth'?: number
   }) => {
     if ((ancestralDepth ?? 0) > 0) {
@@ -87,7 +88,7 @@ export const testRangeInner: Module = {
     input: {
       fn: async ({
         positionalNonCommands,
-      }: ParsedCli & { positionalNonCommands: [number] }) => {
+      }: LegacyParsedCli & { positionalNonCommands: [number] }) => {
         console.log('input', store['testRange'].input)
         updateRangeInputInner('testRange', positionalNonCommands[0])
       },
@@ -113,7 +114,7 @@ export const testRangeInner: Module = {
 export const testReadableRange: Module = {
   fn: ({
     'peprn:ancestralDepth': ancestralDepth,
-  }: ParsedCli & {
+  }: LegacyParsedCli & {
     'peprn:ancestralDepth'?: number
   }) => {
     console.log('ancestralDepth', ancestralDepth)
@@ -215,7 +216,7 @@ export const testReadableRange: Module = {
     input: {
       fn: async ({
         positionalNonCommands,
-      }: ParsedCli & { positionalNonCommands: [string] }) => {
+      }: LegacyParsedCli & { positionalNonCommands: [string] }) => {
         console.log('input', conversionStore['testReadableRange'].input)
         updateRange('testReadableRange', `${positionalNonCommands[0]}`)
       },
@@ -505,7 +506,7 @@ export const testRangeUtil: Module = {
   fn: async ({
     positionalNonCommands,
     'peprn:ancestralDepth': ancestralDepth,
-  }: ParsedCli & {
+  }: LegacyParsedCli & {
     'peprn:ancestralDepth'?: number
   }) => {
     const [testName] = positionalNonCommands as [string | undefined]

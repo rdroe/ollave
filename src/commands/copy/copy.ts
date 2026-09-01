@@ -1,4 +1,4 @@
-import { Module } from 'peprn/util'
+import type { Module } from 'peprn'
 
 import { mem } from '../../core/mem'
 import { setLatestMap } from '../../core/observables'

@@ -1,4 +1,4 @@
-import { Module } from 'peprn/util'
+import type { Module } from 'peprn'
 import { z } from 'zod'
 
 import { mem } from '../../core/mem'

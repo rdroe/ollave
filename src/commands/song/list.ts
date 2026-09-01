@@ -1,4 +1,4 @@
-import { Module } from 'peprn/util'
+import type { Module } from 'peprn'
 import { browser } from 'user-tables'
 import z from 'zod'
 
@@ -17,7 +17,11 @@ export const listSongs = {
   },
 }
 
-export const listTracks = {
+export const listTracks: Module = {
+  // Annotated rather than inferred: under `moduleResolution: bundler` the
+  // inferred return type names a type from inside `user-tables`' own dist,
+  // which is not portable into this package's `.d.ts` (TS2742). Declaring the
+  // module type states the contract and keeps the emit self-contained.
   fn: async () => {
     const tracks = await (await browser.userTables.where('track', {})).toArray()
     return tracks

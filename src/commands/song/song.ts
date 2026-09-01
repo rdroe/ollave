@@ -1,5 +1,5 @@
-import fakeCli from 'peprn/fakeCli'
-import { Module } from 'peprn/util'
+import fakeCli from '../../lib/peprnApp'
+import type { Module } from 'peprn'
 import { browser } from 'user-tables'
 import { z } from 'zod'
 import { createStore, useStore } from 'zustand'

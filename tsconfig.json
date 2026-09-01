@@ -3,7 +3,7 @@
 		"rootDir": "./src",
 		"baseUrl": "./",
 		"esModuleInterop": true,
-		"moduleResolution": "node",
+		"moduleResolution": "bundler",
 		"noImplicitAny": true,
 		"strict": true,
 		"removeComments": false,
