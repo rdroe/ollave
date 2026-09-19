@@ -93,7 +93,7 @@ export default {
         for (let i = 0; i <= src.end - src.start; i++) {
           const from = `${src.phase}:${src.start + i}`
           const to = `${dst.phase}:${dst.start + i}`
-          copyBarNotesWithNoteIdsAndGroupIds(from, to, undefined, !!move)
+          copyBarNotesWithNoteIdsAndGroupIds(from, to, undefined, !!move, false)
           copies.push(`${from} -> ${to}`)
         }
         await recompile()
@@ -124,7 +124,7 @@ export default {
             return
           }
           const to = `${dstPhase}:${barIndex}`
-          copyBarNotesWithNoteIdsAndGroupIds(barId, to, undefined, !!move)
+          copyBarNotesWithNoteIdsAndGroupIds(barId, to, undefined, !!move, false)
           copies.push(`${barId} -> ${to}`)
         })
         if (copies.length === 0) {

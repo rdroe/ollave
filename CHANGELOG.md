@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here.
 
+## 0.9.3
+
+### Fixed — main-thread stalls on every compile of a long song
+
+`compileNotesByBarToTracks` (run inside `setLatestMap`, i.e. on every chord
+add, tempo commit, gesture save and bar edit) pruned each track's stale bars
+from INSIDE its per-bar loop, rebuilding `Object.keys(notesByBar)` for every
+candidate — O(bars³). At 512 bars that loop alone held the main thread for
+~200ms per compile, past the audio scheduler's lookahead, so any edit while
+the song played made the next notes late. It is now two linear passes; the
+same compile is ~45ms at 512 bars, and the removed-bar pruning behaviour is
+pinned by `compileNotesByBarToTracks.test.ts`.
+
+`copy bars` / `copy phase` recompiled once PER COPIED BAR (the per-bar helper
+compiled unconditionally, and the command compiled again at the end). A
+256-bar copy was ~57s of back-to-back stalls; it now compiles once at the end
+(~0.5s). `copyBarNotesWithNoteIdsAndGroupIds` gained a trailing `compile`
+argument (default `true`, so every other caller is unchanged).
+
+`parseNoteTags` no longer `console.log`s the `noteId` tag twice per note (a
+renumber of a long phase parses ~1000 notes, which with DevTools open cost
+hundreds of milliseconds) and builds its result with `push` instead of
+copying the accumulator per tag.
+
 ## 0.7.0
 
 _Aggregates everything since 0.3.18 — the last version published to npm — in

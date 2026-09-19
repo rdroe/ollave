@@ -342,7 +342,13 @@ export const copyBarNotesWithNoteIdsAndGroupIds = (
   sourceBarTag: string,
   targetBarTag: string,
   tags?: TagEntries,
-  move?: boolean
+  move?: boolean,
+  /**
+   * Recompile after the copy. Batch callers (`copy bars`, `copy phase`) pass
+   * false and compile once at the end: a compile is O(song), so compiling per
+   * copied bar made a 256-bar copy take ~57s of back-to-back main-thread tasks.
+   */
+  compile = true
 ) => {
   const sourceParsed = parseColonTag(sourceBarTag)
   const targetParsed = parseColonTag(targetBarTag)
@@ -428,7 +434,9 @@ export const copyBarNotesWithNoteIdsAndGroupIds = (
       }
     )
   }
-  setLatestMap(mapSongToMidiTicks())
+  if (compile) {
+    setLatestMap(mapSongToMidiTicks())
+  }
 }
 
 /**
