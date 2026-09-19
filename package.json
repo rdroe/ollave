@@ -1,6 +1,6 @@
 {
   "name": "ollave",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "repository": "git@github.com:rdroe/ollave.git",
   "license": "MIT",
   "description": "framework for developing musical streams",
