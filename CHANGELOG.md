@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here.
 
+## 0.9.4
+
+### Added — per-strike durations on a strummed chord gesture
+
+`gesture.strikeDurationTicks?: (number | null)[]` gives each strike of a
+strummed chord source its own duration. It is keyed by POSITION IN PLAY ORDER
+(what `toneOrder` / `direction` produce), counted before muted tones drop
+out: re-ordering the tones moves a tone under a slot rather than the slot
+with the tone, and muting a tone silences its slot without shifting the
+others. A `null` or missing slot means `durationTicks`; slots past the
+voicing's size are ignored. Ignored for pluck, note and voicing sources and
+whenever `attacks` is present. Absent = today's behaviour, so every existing
+document and template compiles unchanged (`strikeDurations.test.ts`).
+
 ## 0.9.3
 
 ### Fixed — main-thread stalls on every compile of a long song
