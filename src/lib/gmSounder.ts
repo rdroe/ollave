@@ -26,6 +26,7 @@ import { WorkletSynthesizer } from 'spessasynth_lib'
 import * as tone from 'tone'
 
 import { SOUNDFONT_URL, SPESSA_WORKLET_URL } from './audioHost'
+import { gmProgramOf, isGmDrums } from './gmPrograms'
 import type { Sounder } from './sounderTypes'
 
 /** GM reserves channel 9 for percussion, so melodic tracks step over it. */
@@ -43,6 +44,22 @@ export const channelForTrack = (trackIdx: number): number => {
     const channel = idx < GM_PERCUSSION_CHANNEL ? idx : idx + 1
     return Math.min(channel, MAX_MIDI_CHANNEL)
 }
+
+/**
+ * The channel a track's notes sound on, given its instrument.
+ *
+ * A drum kit is not a program: it is channel 9 itself, where each note number
+ * names a piece of the kit. So a kit track ignores the melodic mapping above
+ * and lands on 9 — the very channel every other track steps over. Two kit
+ * tracks legitimately share it; GM has exactly one kit channel.
+ */
+export const channelForInstrument = (
+    trackIdx: number,
+    instrument: string
+): number =>
+    isGmDrums(instrument)
+        ? GM_PERCUSSION_CHANNEL
+        : channelForTrack(trackIdx)
 
 /**
  * Seconds out of a Tone relative-time string. Returns null for anything that
@@ -107,6 +124,28 @@ let didConnectSynth = false
 /** channel -> program, so assignments made before load are replayed after it. */
 const channelPrograms = new Map<number, number>()
 
+/**
+ * Resume on the NEXT user gesture, once.
+ *
+ * `connectSynth` usually runs from `initOnUserAction`, i.e. inside a gesture,
+ * where `resume()` is granted. But it also runs from the end of the soundfont
+ * load, which lands whenever the 141MB download finishes — outside any
+ * gesture. Chrome refuses that resume ("The AudioContext was not allowed to
+ * start"), and because `didConnectSynth` has already latched, nothing tries
+ * again: every GM note is silently dropped for the rest of the session while
+ * the sampled piano plays normally. Arming a one-shot listener costs nothing
+ * when the context is already running and is the whole fix when it is not.
+ */
+const resumeOnNextGesture = (ctx: AudioContext): void => {
+    if (typeof window === 'undefined') return
+    const resume = () => {
+        void ctx.resume()
+    }
+    const opts = { once: true, capture: true } as const
+    window.addEventListener('pointerdown', resume, opts)
+    window.addEventListener('keydown', resume, opts)
+}
+
 const connectSynth = (): void => {
     if (!synth || !synthReady || didConnectSynth) return
     const ctx = rawContext()
@@ -116,8 +155,17 @@ const connectSynth = (): void => {
     // after a user gesture. A context created outside a gesture is suspended,
     // and Chrome leaves resume() pending until one arrives — awaiting it during
     // load would stall the soundfont fetch forever.
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (ctx.state === 'suspended') {
+        void ctx.resume()
+        // resume() may be refused outright when we got here from the soundfont
+        // load rather than from a gesture; it also resolves asynchronously, so
+        // the state here is not yet the verdict. Arm the retry either way.
+        resumeOnNextGesture(ctx)
+    }
 }
+
+/** The GM context's state, or null before one exists. For diagnostics. */
+export const gmContextState = (): string | null => gmContext?.state ?? null
 
 const loadSynth = async (): Promise<void> => {
     const ctx = rawContext()
@@ -138,6 +186,11 @@ const loadSynth = async (): Promise<void> => {
     await created.isReady
     synth = created
     synthReady = true
+    // Drum mode BEFORE the program changes: a kit channel's program selects
+    // WHICH kit, which only means anything once the channel is a drum channel.
+    drumChannels.forEach((channel) => {
+        created.midiChannels[channel]?.setDrums(true)
+    })
     channelPrograms.forEach((program, channel) => {
         created.programChange(channel, program)
     })
@@ -162,7 +215,32 @@ const setProgram = (channel: number, program: number): void => {
     if (synth && synthReady) synth.programChange(channel, program)
 }
 
-const gmSounders = new Map<number, Sounder>()
+/**
+ * Channels told to play the drum kit, so the instruction can be replayed
+ * after a load that had not happened when the track was assigned.
+ */
+const drumChannels = new Set<number>()
+
+/**
+ * Put a channel into drum mode, where note numbers name kit pieces.
+ *
+ * General MIDI says channel 9 is percussion by default and SpessaSynth
+ * follows GM, so this is belt and braces — but it is one message, and it
+ * makes a kit track sound like a kit REGARDLESS of what a previous
+ * assignment or a GS/XG bank select left on the channel.
+ */
+const setDrumChannel = (channel: number): void => {
+    drumChannels.add(channel)
+    if (synth && synthReady) synth.midiChannels[channel]?.setDrums(true)
+}
+
+/**
+ * Track index -> its sounder AND the channel that sounder was built for. The
+ * channel is part of the entry because a track can move between a melodic
+ * program and the kit, which changes its channel; the cached sounder has the
+ * old channel baked into its closure and must be replaced, not reused.
+ */
+const gmSounders = new Map<number, { channel: number; sounder: Sounder }>()
 
 const makeGmSounder = (channel: number): Sounder => ({
     // A still-loading synth drops its notes (matches the piano's own gate).
@@ -188,19 +266,32 @@ const makeGmSounder = (channel: number): Sounder => ({
 })
 
 /**
- * The GM sounder for a track, pointed at `program`. One sounder (and one MIDI
- * channel) per track; re-calling with a different program just re-programs the
- * channel. The first call starts the soundfont download.
+ * The GM sounder for a track, pointed at `instrument` (`gm:<0-127>` or
+ * `gm:drums`). One sounder per track; re-calling with a different instrument
+ * re-programs the channel. The first call starts the soundfont download.
+ *
+ * Takes the NAME rather than a program number because the drum kit has no
+ * program — it is the percussion channel — so the channel and the program are
+ * both consequences of the name and have to be decided together.
  */
-export const getGmSounder = (trackIdx: number, program: number): Sounder => {
+export const getGmSounder = (trackIdx: number, instrument: string): Sounder => {
     ensureSynth()
-    const channel = channelForTrack(trackIdx)
-    setProgram(channel, program)
-    let sounder = gmSounders.get(trackIdx)
-    if (!sounder) {
-        sounder = makeGmSounder(channel)
-        gmSounders.set(trackIdx, sounder)
+    const channel = channelForInstrument(trackIdx, instrument)
+    if (isGmDrums(instrument)) {
+        setDrumChannel(channel)
+        // Program 0 on a drum channel is the Standard kit. Sent explicitly so
+        // a kit track cannot inherit another kit left on the channel.
+        setProgram(channel, 0)
+    } else {
+        setProgram(channel, gmProgramOf(instrument) ?? 0)
     }
+
+    // Keyed by track, but the CHANNEL is baked into the sounder, so a track
+    // that switches between melodic and kit needs a fresh one.
+    const existing = gmSounders.get(trackIdx)
+    if (existing && existing.channel === channel) return existing.sounder
+    const sounder = makeGmSounder(channel)
+    gmSounders.set(trackIdx, { channel, sounder })
     return sounder
 }
 

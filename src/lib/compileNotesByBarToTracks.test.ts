@@ -141,8 +141,11 @@ describe('compileNotesByBarToTracks', () => {
     compileNotesByBarToTracks()
     const ms = performance.now() - t0
 
-    // The cubic version took ~200ms here; the linear one is single-digit.
-    // Generous bound so a slow CI box does not flake.
-    expect(ms).toBeLessThan(60)
+    // The cubic version took ~200ms on an IDLE machine (512 bars means 512
+    // rebuilds of a 512-key array); the linear one is single-digit. The bound
+    // is deliberately far above the linear cost and still far below the cubic
+    // one, because this is wall-clock on whatever else the machine is doing —
+    // at 60ms it flaked at 61ms with a dev server and a build running.
+    expect(ms).toBeLessThan(150)
   })
 })

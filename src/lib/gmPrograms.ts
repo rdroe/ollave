@@ -6,6 +6,20 @@
  */
 export const GM_PREFIX = 'gm:'
 
+/**
+ * The one GM instrument that is NOT a program: the drum kit.
+ *
+ * In General MIDI a kit is a CHANNEL (9, the percussion channel) on which
+ * every note number names a piece of the kit, not a program you select. So it
+ * cannot be spelled `gm:<n>` like the other 128, and `gmProgramOf` must keep
+ * returning null for it — code asking "which melodic program is this?" has to
+ * keep getting "none". See lib/drumKit.ts for the note -> piece map.
+ */
+export const GM_DRUMS = 'gm:drums'
+
+/** True for the drum-kit instrument name, which carries no program number. */
+export const isGmDrums = (name: string): boolean => name === GM_DRUMS
+
 /** GM program names, indexed by program number (0-based). */
 export const GM_PROGRAM_NAMES: string[] = [
     'Acoustic Grand Piano',
@@ -169,7 +183,11 @@ export const gmFamilyOf = (program: number): string =>
 export const gmInstrumentName = (program: number): string =>
     `${GM_PREFIX}${program}`
 
-/** Every GM instrument name, in program order. */
+/**
+ * Every GM PROGRAM name, in program order — index IS the program number, and
+ * callers rely on that. `GM_DRUMS` is deliberately absent: it has no program,
+ * so putting it here would break that correspondence.
+ */
 export const GM_INSTRUMENT_NAMES: string[] = GM_PROGRAM_NAMES.map((_, i) =>
     gmInstrumentName(i)
 )
@@ -186,12 +204,13 @@ export const gmProgramOf = (name: string): number | null => {
     return program >= 0 && program <= 127 ? program : null
 }
 
-/** True for a well-formed `gm:<0-127>` name. */
+/** True for a well-formed `gm:<0-127>` name, or for the drum kit. */
 export const isGmInstrument = (name: string): boolean =>
-    gmProgramOf(name) !== null
+    isGmDrums(name) || gmProgramOf(name) !== null
 
 /** Human label for an instrument name: 'gm:24' -> 'Acoustic Guitar (nylon)'. */
 export const gmLabel = (name: string): string => {
+    if (isGmDrums(name)) return 'Drum Kit'
     const program = gmProgramOf(name)
     return program === null ? name : (GM_PROGRAM_NAMES[program] ?? name)
 }

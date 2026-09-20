@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  GM_DRUMS,
   GM_FAMILIES,
   GM_INSTRUMENT_NAMES,
   GM_PROGRAM_NAMES,
@@ -8,6 +9,7 @@ import {
   gmInstrumentName,
   gmLabel,
   gmProgramOf,
+  isGmDrums,
   isGmInstrument,
 } from './gmPrograms'
 
@@ -51,6 +53,41 @@ describe('isGmInstrument', () => {
     expect(isGmInstrument('gm:')).toBe(false)
     expect(isGmInstrument('gm:x')).toBe(false)
     expect(isGmInstrument('violin')).toBe(false)
+  })
+
+  it('accepts the drum kit, which carries no program number', () => {
+    expect(isGmInstrument(GM_DRUMS)).toBe(true)
+  })
+})
+
+/**
+ * The kit is a CHANNEL in General MIDI, not a program. Everything that asks
+ * "which melodic program is this?" must keep getting "none" for it, or a kit
+ * track would be programmed as (and exported as) Acoustic Grand Piano.
+ */
+describe('the drum kit', () => {
+  it('is spelled gm:drums', () => {
+    expect(GM_DRUMS).toBe('gm:drums')
+    expect(isGmDrums(GM_DRUMS)).toBe(true)
+  })
+
+  it('has no program number', () => {
+    expect(gmProgramOf(GM_DRUMS)).toBeNull()
+  })
+
+  it('is not confused with a percussive PROGRAM', () => {
+    // gm:114 is "Steel Drums" — a pitched melodic instrument, not a kit.
+    expect(isGmDrums('gm:114')).toBe(false)
+    expect(isGmDrums('gm:0')).toBe(false)
+    expect(isGmDrums('piano')).toBe(false)
+  })
+
+  it('is labelled for humans', () => {
+    expect(gmLabel(GM_DRUMS)).toBe('Drum Kit')
+  })
+
+  it('stays out of the program-indexed table', () => {
+    expect(GM_INSTRUMENT_NAMES).not.toContain(GM_DRUMS)
   })
 })
 

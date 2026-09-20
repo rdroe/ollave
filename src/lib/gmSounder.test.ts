@@ -14,9 +14,11 @@ vi.mock('spessasynth_lib', () => ({
   },
 }))
 
+import { GM_DRUMS } from './gmPrograms'
 import {
   GM_PERCUSSION_CHANNEL,
   MAX_MIDI_CHANNEL,
+  channelForInstrument,
   channelForTrack,
   parseRelativeSeconds,
   toMidiNote,
@@ -56,6 +58,29 @@ describe('channelForTrack', () => {
   it('treats junk track indices as track 0', () => {
     expect(channelForTrack(-3)).toBe(0)
     expect(channelForTrack(NaN)).toBe(0)
+  })
+})
+
+/**
+ * The kit is the one instrument that WANTS channel 9 — it is not a program,
+ * it is that channel's note map. Every melodic track keeps stepping over it.
+ */
+describe('channelForInstrument', () => {
+  it('puts a drum-kit track on the percussion channel, whatever its index', () => {
+    expect(channelForInstrument(0, GM_DRUMS)).toBe(GM_PERCUSSION_CHANNEL)
+    expect(channelForInstrument(3, GM_DRUMS)).toBe(GM_PERCUSSION_CHANNEL)
+    expect(channelForInstrument(12, GM_DRUMS)).toBe(GM_PERCUSSION_CHANNEL)
+  })
+
+  it('leaves melodic tracks on their own channel, still skipping 9', () => {
+    expect(channelForInstrument(3, 'gm:114')).toBe(3)
+    expect(channelForInstrument(8, 'gm:0')).toBe(8)
+    expect(channelForInstrument(9, 'gm:24')).toBe(10)
+  })
+
+  it('does not treat a percussive PROGRAM as a kit', () => {
+    // gm:114 is "Steel Drums": pitched, melodic, ordinary channel.
+    expect(channelForInstrument(4, 'gm:114')).not.toBe(GM_PERCUSSION_CHANNEL)
   })
 })
 
