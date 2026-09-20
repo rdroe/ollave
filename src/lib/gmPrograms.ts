@@ -7,6 +7,16 @@
 export const GM_PREFIX = 'gm:'
 
 /**
+ * The MIDI channel General MIDI reserves for percussion: note numbers there
+ * name kit pieces rather than pitches.
+ *
+ * It lives in this module, which has no audio dependencies, because BOTH
+ * playback and MIDI export need it and the export path must not drag Tone and
+ * the soundfont synth in behind it.
+ */
+export const GM_PERCUSSION_CHANNEL = 9
+
+/**
  * The one GM instrument that is NOT a program: the drum kit.
  *
  * In General MIDI a kit is a CHANNEL (9, the percussion channel) on which

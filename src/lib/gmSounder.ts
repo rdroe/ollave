@@ -26,11 +26,15 @@ import { WorkletSynthesizer } from 'spessasynth_lib'
 import * as tone from 'tone'
 
 import { SOUNDFONT_URL, SPESSA_WORKLET_URL } from './audioHost'
-import { gmProgramOf, isGmDrums } from './gmPrograms'
+import {
+  GM_PERCUSSION_CHANNEL,
+  gmProgramOf,
+  isGmDrums,
+} from './gmPrograms'
 import type { Sounder } from './sounderTypes'
 
 /** GM reserves channel 9 for percussion, so melodic tracks step over it. */
-export const GM_PERCUSSION_CHANNEL = 9
+export { GM_PERCUSSION_CHANNEL } from './gmPrograms'
 export const MAX_MIDI_CHANNEL = 15
 
 /**

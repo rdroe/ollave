@@ -17,6 +17,19 @@ consequences of the name. Drum mode is asserted explicitly on the channel
 default. Note numbers follow the GM Standard kit in Tone's octaves, where
 C4 = 60: kick C2 (36), snare D2 (38), closed hat F#2 (42), crash C#3 (49).
 
+### Fixed — an exported drum track was not drums
+
+`downloadSong` derived every track's channel from `trackChannel`, so a kit
+track was written to an ordinary melodic channel with program 0 — which any
+player opens as Acoustic Grand Piano playing very low notes. A MIDI file has
+exactly one way to say "these are drums": channel 9 (the tenth, 1-based),
+where note numbers name kit pieces. The new `exportChannelForTrack` sends a
+`gm:drums` track there and leaves every melodic track on its stored channel.
+Program 0 on channel 9 is the Standard kit, so the program needed no change.
+`GM_PERCUSSION_CHANNEL` moved to `gmPrograms.ts` (re-exported from
+`gmSounder`) so the export path can name the channel without pulling Tone and
+the soundfont synth in behind it.
+
 ### Fixed — hand-added notes played on the wrong track
 
 `addNoteToBar` did not tag the note with the bar it was added to. Playback

@@ -12,7 +12,12 @@ vi.mock('./music', () => ({
   isRelativeMusicNote: (note: unknown[]) => note[2] !== 'tempo',
 }))
 
-import { buildPhaseTrackIndex, programForInstrument } from './download'
+import {
+  buildPhaseTrackIndex,
+  exportChannelForTrack,
+  programForInstrument,
+} from './download'
+import { GM_DRUMS } from './gmPrograms'
 import { addEvents, ensureTracks } from './midi'
 import { RelativeNote } from './music'
 
@@ -237,6 +242,54 @@ describe('MIDI channels', () => {
     const parsed = renderMidi([on('c3', 0), off('c3', 0)], 1, [99])
 
     expect(parsed.notesPerTrack[0][0].channel).toBe(15)
+  })
+})
+
+/**
+ * A drum track has to arrive as DRUMS in whatever opens the file.
+ *
+ * MIDI has exactly one way to say that: channel 9 (the tenth, 1-based), where
+ * note numbers name kit pieces. Get it wrong and the file is silently a piano
+ * part playing very low notes, which is what this used to export.
+ */
+describe('drum-kit export', () => {
+  it('sends a kit track to channel 9 whatever its index or stored channel', () => {
+    expect(exportChannelForTrack({}, 3, GM_DRUMS)).toBe(9)
+    expect(exportChannelForTrack({ channel: 2 }, 0, GM_DRUMS)).toBe(9)
+  })
+
+  it('leaves melodic tracks on their stored channel', () => {
+    expect(exportChannelForTrack({ channel: 5 }, 3, 'gm:114')).toBe(5)
+    expect(exportChannelForTrack({}, 3, 'piano')).toBe(3)
+  })
+
+  it('exports the Standard kit program for a kit track', () => {
+    // Program 0 on channel 9 is the Standard kit; on any other channel it
+    // would be Acoustic Grand Piano, which is why the channel is the fix.
+    expect(programForInstrument(GM_DRUMS)).toBe(0)
+  })
+
+  it('writes kit pieces at their GM note numbers on channel 9', () => {
+    // kick C2=36, snare D2=38, closed hat F#2=42, crash C#3=49.
+    const parsed = renderMidi(
+      [
+        on('c2', 0), off('c2', 0),
+        on('d2', 0), off('d2', 0),
+        on('f#2', 0), off('f#2', 0),
+        on('c#3', 0), off('c#3', 0),
+      ],
+      1,
+      [exportChannelForTrack({}, 0, GM_DRUMS)],
+      120,
+      [programForInstrument(GM_DRUMS)]
+    )
+
+    const ons = parsed.notesPerTrack[0].filter((n) => n.type === 'on')
+    expect(ons.map((n) => n.pitch)).toEqual([36, 38, 42, 49])
+    expect(ons.every((n) => n.channel === 9)).toBe(true)
+    expect(parsed.programsPerTrack?.[0] ?? []).toEqual([
+      { channel: 9, program: 0 },
+    ])
   })
 
   it('lets two tracks share one channel', () => {
