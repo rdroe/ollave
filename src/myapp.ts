@@ -1,4 +1,4 @@
-import { createApp } from 'peprn/browser'
+import { createBrowserApp } from 'peprn/browser'
 
 import { registerApp } from './lib/peprnApp'
 
@@ -43,11 +43,12 @@ if (location.pathname.includes('songGanttChart')) {
       document.body.style.color = 'white'
       // peprn 1.0 hands the app back instead of keeping it in a singleton, so
       // ollave holds it — `fakeCli` has nothing to run against otherwise.
-      void createApp({
+      // createBrowserApp is the textarea app (#cli, #cli-out, history); the
+      // createApp that 'peprn/browser' also exports is the headless core.
+      void createBrowserApp({
         id: 'cli',
         init: async () => {
           await songInit()
-          return Promise.resolve(null)
         },
         modules: {
           addNote,
