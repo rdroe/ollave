@@ -4,6 +4,7 @@ import { mem } from '../../core/mem'
 import { setLatestMap } from '../../core/observables'
 import { mapSongToMidiTicks } from '../../lib/mapSongToTicks'
 import { copyBarNotesWithNoteIdsAndGroupIds } from '../../lib/util/barsUtil'
+import { scalarPositionals } from '../../lib/util/cliArgs'
 
 import { parseColonTag } from '../phase/phase'
 
@@ -37,7 +38,7 @@ const recompile = async () => {
   await setLatestMap(mapSongToMidiTicks())
 }
 
-export default {
+const copy: Module = {
   help: {
     description:
       'Copy notes between bars, bar ranges, or whole phases (use --move to move instead)',
@@ -48,11 +49,10 @@ export default {
       'phase aphrodite boethus': 'Copy every populated bar to the same indexes',
     },
   },
-  yargs: {
+  options: {
     move: {
       alias: 'm',
       type: 'boolean',
-      default: false,
     },
   },
   fn: async () => {
@@ -65,13 +65,9 @@ export default {
   },
   submodules: {
     bar: {
-      fn: async ({
-        positionalNonCommands,
-        move,
-      }: {
-        positionalNonCommands: string[]
-        move?: boolean
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
+        const { move } = args.options
         const [src, dst] = positionalNonCommands.map(String)
         copyBarNotesWithNoteIdsAndGroupIds(src, dst, undefined, !!move)
         await recompile()
@@ -79,13 +75,9 @@ export default {
       },
     },
     bars: {
-      fn: async ({
-        positionalNonCommands,
-        move,
-      }: {
-        positionalNonCommands: string[]
-        move?: boolean
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
+        const { move } = args.options
         const [srcArg, dstArg] = positionalNonCommands.map(String)
         const src = parseRange(srcArg)
         const dst = parseRange(dstArg)
@@ -101,13 +93,9 @@ export default {
       },
     },
     phase: {
-      fn: async ({
-        positionalNonCommands,
-        move,
-      }: {
-        positionalNonCommands: string[]
-        move?: boolean
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
+        const { move } = args.options
         const [srcPhase, dstPhase] = positionalNonCommands.map(String)
         const copies: string[] = []
         // Copy only populated bars, keeping their indexes.
@@ -137,4 +125,6 @@ export default {
       },
     },
   },
-} as Module
+}
+
+export default copy
