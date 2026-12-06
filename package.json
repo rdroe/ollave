@@ -1,6 +1,6 @@
 {
   "name": "ollave",
-  "version": "0.9.5",
+  "version": "1.0.0",
   "repository": "git@github.com:rdroe/ollave.git",
   "license": "MIT",
   "description": "framework for developing musical streams",
@@ -43,38 +43,187 @@
     "typescript": "^5.0.0",
     "vitest": "^2"
   },
-  "main": "ollave",
   "exports": {
-    "./commands": "./public/js/commands/index.js",
-    "./lib": "./public/js/lib/index.js",
-    "./lib/*": "./public/js/lib/*.js",
-    "./cli": "./public/js/cli.js",
-    "./core": "./public/js/core/index.js",
-    "./subscribers": "./public/js/subscribers/index.js"
-  },
-  "typesVersions": {
-    "*": {
-      "*": [
-        "public/js"
-      ],
-      "lib": [
-        "public/js/lib/index.d.ts"
-      ],
-      "lib/*": [
-        "public/js/lib/*.d.ts"
-      ],
-      "commands": [
-        "public/js/commands/index.d.ts"
-      ],
-      "core": [
-        "public/js/core/index.d.ts"
-      ],
-      "subscribers": [
-        "public/js/subscribers/index.d.ts"
-      ],
-      "cli": [
-        "public/js/cli.d.ts"
-      ]
+    "./package.json": "./package.json",
+    "./commands": {
+      "types": "./public/js/commands/index.d.ts",
+      "default": "./public/js/commands/index.js"
+    },
+    "./lib": {
+      "types": "./public/js/lib/index.d.ts",
+      "default": "./public/js/lib/index.js"
+    },
+    "./core": {
+      "types": "./public/js/core/index.d.ts",
+      "default": "./public/js/core/index.js"
+    },
+    "./subscribers": {
+      "types": "./public/js/subscribers/index.d.ts",
+      "default": "./public/js/subscribers/index.js"
+    },
+    "./lib/addChord": {
+      "types": "./public/js/lib/addChord.d.ts",
+      "default": "./public/js/lib/addChord.js"
+    },
+    "./lib/addTempoSlider": {
+      "types": "./public/js/lib/addTempoSlider.d.ts",
+      "default": "./public/js/lib/addTempoSlider.js"
+    },
+    "./lib/barTemplates": {
+      "types": "./public/js/lib/barTemplates.d.ts",
+      "default": "./public/js/lib/barTemplates.js"
+    },
+    "./lib/barTemplates/applyTemplate": {
+      "types": "./public/js/lib/barTemplates/applyTemplate.d.ts",
+      "default": "./public/js/lib/barTemplates/applyTemplate.js"
+    },
+    "./lib/barTemplates/compile": {
+      "types": "./public/js/lib/barTemplates/compile.d.ts",
+      "default": "./public/js/lib/barTemplates/compile.js"
+    },
+    "./lib/barTemplates/fetch": {
+      "types": "./public/js/lib/barTemplates/fetch.d.ts",
+      "default": "./public/js/lib/barTemplates/fetch.js"
+    },
+    "./lib/barTemplates/propagate": {
+      "types": "./public/js/lib/barTemplates/propagate.d.ts",
+      "default": "./public/js/lib/barTemplates/propagate.js"
+    },
+    "./lib/barTemplates/schemas": {
+      "types": "./public/js/lib/barTemplates/schemas.d.ts",
+      "default": "./public/js/lib/barTemplates/schemas.js"
+    },
+    "./lib/cadence": {
+      "types": "./public/js/lib/cadence.d.ts",
+      "default": "./public/js/lib/cadence.js"
+    },
+    "./lib/chordSuggestion": {
+      "types": "./public/js/lib/chordSuggestion.d.ts",
+      "default": "./public/js/lib/chordSuggestion.js"
+    },
+    "./lib/composeProgression": {
+      "types": "./public/js/lib/composeProgression.d.ts",
+      "default": "./public/js/lib/composeProgression.js"
+    },
+    "./lib/fetch": {
+      "types": "./public/js/lib/fetch.d.ts",
+      "default": "./public/js/lib/fetch.js"
+    },
+    "./lib/gmPrograms": {
+      "types": "./public/js/lib/gmPrograms.d.ts",
+      "default": "./public/js/lib/gmPrograms.js"
+    },
+    "./lib/graphData/types": {
+      "types": "./public/js/lib/graphData/types.d.ts",
+      "default": "./public/js/lib/graphData/types.js"
+    },
+    "./lib/graphh": {
+      "types": "./public/js/lib/graphh.d.ts",
+      "default": "./public/js/lib/graphh.js"
+    },
+    "./lib/harmonicFunction": {
+      "types": "./public/js/lib/harmonicFunction.d.ts",
+      "default": "./public/js/lib/harmonicFunction.js"
+    },
+    "./lib/helpers": {
+      "types": "./public/js/lib/helpers.d.ts",
+      "default": "./public/js/lib/helpers.js"
+    },
+    "./lib/instrumentSamples": {
+      "types": "./public/js/lib/instrumentSamples.d.ts",
+      "default": "./public/js/lib/instrumentSamples.js"
+    },
+    "./lib/mapSongToTicks": {
+      "types": "./public/js/lib/mapSongToTicks.d.ts",
+      "default": "./public/js/lib/mapSongToTicks.js"
+    },
+    "./lib/music": {
+      "types": "./public/js/lib/music.d.ts",
+      "default": "./public/js/lib/music.js"
+    },
+    "./lib/nextChord": {
+      "types": "./public/js/lib/nextChord.d.ts",
+      "default": "./public/js/lib/nextChord.js"
+    },
+    "./lib/partWriting": {
+      "types": "./public/js/lib/partWriting.d.ts",
+      "default": "./public/js/lib/partWriting.js"
+    },
+    "./lib/peprnApp": {
+      "types": "./public/js/lib/peprnApp.d.ts",
+      "default": "./public/js/lib/peprnApp.js"
+    },
+    "./lib/scaleList": {
+      "types": "./public/js/lib/scaleList.d.ts",
+      "default": "./public/js/lib/scaleList.js"
+    },
+    "./lib/schemas": {
+      "types": "./public/js/lib/schemas.d.ts",
+      "default": "./public/js/lib/schemas.js"
+    },
+    "./lib/sequences": {
+      "types": "./public/js/lib/sequences.d.ts",
+      "default": "./public/js/lib/sequences.js"
+    },
+    "./lib/shared/phaseSchedule": {
+      "types": "./public/js/lib/shared/phaseSchedule.d.ts",
+      "default": "./public/js/lib/shared/phaseSchedule.js"
+    },
+    "./lib/songApi": {
+      "types": "./public/js/lib/songApi.d.ts",
+      "default": "./public/js/lib/songApi.js"
+    },
+    "./lib/spans": {
+      "types": "./public/js/lib/spans.d.ts",
+      "default": "./public/js/lib/spans.js"
+    },
+    "./lib/trackInstruments": {
+      "types": "./public/js/lib/trackInstruments.d.ts",
+      "default": "./public/js/lib/trackInstruments.js"
+    },
+    "./lib/trackMute": {
+      "types": "./public/js/lib/trackMute.d.ts",
+      "default": "./public/js/lib/trackMute.js"
+    },
+    "./lib/trackResolve": {
+      "types": "./public/js/lib/trackResolve.d.ts",
+      "default": "./public/js/lib/trackResolve.js"
+    },
+    "./lib/util/barsUtil": {
+      "types": "./public/js/lib/util/barsUtil.d.ts",
+      "default": "./public/js/lib/util/barsUtil.js"
+    },
+    "./lib/util/chordContextUtil": {
+      "types": "./public/js/lib/util/chordContextUtil.d.ts",
+      "default": "./public/js/lib/util/chordContextUtil.js"
+    },
+    "./lib/util/common": {
+      "types": "./public/js/lib/util/common.d.ts",
+      "default": "./public/js/lib/util/common.js"
+    },
+    "./lib/util/constantsUtil": {
+      "types": "./public/js/lib/util/constantsUtil.d.ts",
+      "default": "./public/js/lib/util/constantsUtil.js"
+    },
+    "./lib/util/graphUtil": {
+      "types": "./public/js/lib/util/graphUtil.d.ts",
+      "default": "./public/js/lib/util/graphUtil.js"
+    },
+    "./lib/util/index": {
+      "types": "./public/js/lib/util/index.d.ts",
+      "default": "./public/js/lib/util/index.js"
+    },
+    "./lib/util/notesUtil": {
+      "types": "./public/js/lib/util/notesUtil.d.ts",
+      "default": "./public/js/lib/util/notesUtil.js"
+    },
+    "./lib/util/schemaUtil": {
+      "types": "./public/js/lib/util/schemaUtil.d.ts",
+      "default": "./public/js/lib/util/schemaUtil.js"
+    },
+    "./lib/util/songUtil": {
+      "types": "./public/js/lib/util/songUtil.d.ts",
+      "default": "./public/js/lib/util/songUtil.js"
     }
   },
   "scripts": {
