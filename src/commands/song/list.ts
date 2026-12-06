@@ -15,7 +15,7 @@ export const listSongs = {
       },
     }
   },
-}
+} satisfies Module
 
 export const listTracks: Module = {
   // Annotated rather than inferred: under `moduleResolution: bundler` the
@@ -32,7 +32,7 @@ export const latestSong = {
   fn: async () => {
     return fetchLatestSongAndTracks()
   },
-}
+} satisfies Module
 
 export const deleteAllSongsAndTracks = {
   fn: async () => {
@@ -84,11 +84,11 @@ export const deleteAllSongsAndTracks = {
       },
     }
   },
-}
+} satisfies Module
 
 export const deleteSongAndRelatedTracksAndPhasesBySongId: Module = {
-  fn: async ({ positionalNonCommands }) => {
-    const [songId] = positionalNonCommands
+  fn: async ({ args }) => {
+    const [songId] = args.positional
     if (typeof songId !== 'number') {
       return { formatted: { error: 'song id is not a number' } }
     }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createApp } from 'peprn'
 import { browser } from 'user-tables'
 
 // See multiTrack.test.ts.
@@ -29,12 +30,24 @@ import { compileTracksToNotesByBar } from './util/schemaUtil'
  */
 
 const del = async (songId: number) =>
-  (await deleteSongAndRelatedTracksAndPhasesBySongId.fn!(
-    { positionalNonCommands: [songId] } as never,
-    undefined as never,
-    undefined as never,
-    undefined as never
-  )) as { formatted: Record<string, unknown> }
+  (await deleteSongAndRelatedTracksAndPhasesBySongId.fn!({
+    args: {
+      commands: ['deleteSongById'],
+      modulePath: ['deleteSongById'],
+      wildcards: [],
+      positional: [songId],
+      options: {},
+      raw: `deleteSongById ${songId}`,
+    },
+    children: {},
+    path: ['deleteSongById'],
+    depth: 0,
+    app: await createApp({
+      id: 'songDeletion',
+      modules: { deleteSongById: deleteSongAndRelatedTracksAndPhasesBySongId },
+      history: null,
+    }),
+  })) as { formatted: Record<string, unknown> }
 
 describe('deleting a multi-track song', () => {
   beforeEach(async () => {
