@@ -2,6 +2,91 @@
 
 All notable changes to this project are documented here.
 
+## 0.9.5
+
+### Added — `gm:drums`, a real General MIDI drum kit
+
+A track's instrument can now be `gm:drums`. In General MIDI a kit is not a
+program but a CHANNEL — channel 9, where each note number names a piece of
+the kit — so `gmProgramOf('gm:drums')` stays null and the new
+`channelForInstrument` puts such a track on channel 9 while every melodic
+track keeps stepping over it. `getGmSounder` now takes the instrument NAME
+rather than a program number, since the channel and the program are both
+consequences of the name. Drum mode is asserted explicitly on the channel
+(and replayed after the soundfont loads) rather than relying on the synth's
+default. Note numbers follow the GM Standard kit in Tone's octaves, where
+C4 = 60: kick C2 (36), snare D2 (38), closed hat F#2 (42), crash C#3 (49).
+
+### Fixed — an exported drum track was not drums
+
+`downloadSong` derived every track's channel from `trackChannel`, so a kit
+track was written to an ordinary melodic channel with program 0 — which any
+player opens as Acoustic Grand Piano playing very low notes. A MIDI file has
+exactly one way to say "these are drums": channel 9 (the tenth, 1-based),
+where note numbers name kit pieces. The new `exportChannelForTrack` sends a
+`gm:drums` track there and leaves every melodic track on its stored channel.
+Program 0 on channel 9 is the Standard kit, so the program needed no change.
+`GM_PERCUSSION_CHANNEL` moved to `gmPrograms.ts` (re-exported from
+`gmSounder`) so the export path can name the channel without pulling Tone and
+the soundfont synth in behind it.
+
+### Fixed — hand-added notes played on the wrong track
+
+`addNoteToBar` did not tag the note with the bar it was added to. Playback
+resolves a note's TRACK from that `barId` tag (`getPhaseId` -> phase ->
+track -> instrument), so every note added this way fell back to track 0 and
+played the first track's instrument no matter which phase it was written
+to — which is why a note added to a drum track was silent as drums. It now
+stamps `barId` when the caller did not supply one, alongside the `noteId`
+and `barDelay` it already filled in.
+
+### Fixed — General MIDI silent for a whole session
+
+The GM synth owns its own AudioContext, and `connectSynth` resumed it only
+once. When that call came from the end of the ~142MB soundfont load rather
+than from a user gesture, Chrome refused the resume and the latch meant
+nothing retried: every GM note was dropped for the rest of the session while
+sampled tracks played normally. It now also arms a one-shot resume on the
+next pointer or key event.
+
+## 0.9.4
+
+### Added — per-strike durations on a strummed chord gesture
+
+`gesture.strikeDurationTicks?: (number | null)[]` gives each strike of a
+strummed chord source its own duration. It is keyed by POSITION IN PLAY ORDER
+(what `toneOrder` / `direction` produce), counted before muted tones drop
+out: re-ordering the tones moves a tone under a slot rather than the slot
+with the tone, and muting a tone silences its slot without shifting the
+others. A `null` or missing slot means `durationTicks`; slots past the
+voicing's size are ignored. Ignored for pluck, note and voicing sources and
+whenever `attacks` is present. Absent = today's behaviour, so every existing
+document and template compiles unchanged (`strikeDurations.test.ts`).
+
+## 0.9.3
+
+### Fixed — main-thread stalls on every compile of a long song
+
+`compileNotesByBarToTracks` (run inside `setLatestMap`, i.e. on every chord
+add, tempo commit, gesture save and bar edit) pruned each track's stale bars
+from INSIDE its per-bar loop, rebuilding `Object.keys(notesByBar)` for every
+candidate — O(bars³). At 512 bars that loop alone held the main thread for
+~200ms per compile, past the audio scheduler's lookahead, so any edit while
+the song played made the next notes late. It is now two linear passes; the
+same compile is ~45ms at 512 bars, and the removed-bar pruning behaviour is
+pinned by `compileNotesByBarToTracks.test.ts`.
+
+`copy bars` / `copy phase` recompiled once PER COPIED BAR (the per-bar helper
+compiled unconditionally, and the command compiled again at the end). A
+256-bar copy was ~57s of back-to-back stalls; it now compiles once at the end
+(~0.5s). `copyBarNotesWithNoteIdsAndGroupIds` gained a trailing `compile`
+argument (default `true`, so every other caller is unchanged).
+
+`parseNoteTags` no longer `console.log`s the `noteId` tag twice per note (a
+renumber of a long phase parses ~1000 notes, which with DevTools open cost
+hundreds of milliseconds) and builds its result with `push` instead of
+copying the accumulator per tag.
+
 ## 0.7.0
 
 _Aggregates everything since 0.3.18 — the last version published to npm — in

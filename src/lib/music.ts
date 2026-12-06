@@ -50,7 +50,7 @@ import { Piano } from '@tonejs/piano/build/piano/Piano'
 import { DEFAULT_VELOCITY } from '../lib/shared/midiMappingCore'
 
 import { AUDIO_BASE } from './audioHost'
-import { gmProgramOf } from './gmPrograms'
+import { isGmInstrument } from './gmPrograms'
 import { connectGmSounders, getGmSounder } from './gmSounder'
 import {
     SAMPLE_URLS,
@@ -132,11 +132,11 @@ const makeSamplerSounder = (name: SampledInstrument): Sounder => {
 }
 
 const sounderFor = (name: string, trackIdx: number): Sounder => {
-    // `gm:<program>` names play through the shared SpessaSynth soundfont, one
-    // MIDI channel per track. Constructing one starts the soundfont download.
-    const gmProgram = gmProgramOf(name)
-    if (gmProgram !== null) {
-        const sounder = getGmSounder(trackIdx, gmProgram)
+    // `gm:<program>` and `gm:drums` play through the shared SpessaSynth
+    // soundfont, one MIDI channel per track (the kit always on channel 9).
+    // Constructing one starts the soundfont download.
+    if (isGmInstrument(name)) {
+        const sounder = getGmSounder(trackIdx, name)
         if (didRunInit) sounder.connect()
         return sounder
     }

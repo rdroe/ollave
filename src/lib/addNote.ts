@@ -52,6 +52,17 @@ export const addNoteToBar = async (
     tags.push(`barDelay=${fractionalDelay}`)
   }
 
+  // `barId` is how a SOUNDING note finds its track: playback resolves the
+  // phase from this tag (lib/trackResolve getPhaseId) and the phase names the
+  // track, which names the instrument. Without it every note added here fell
+  // back to track 0 and played on the piano no matter which phase it was
+  // written to — so a note added to a drum track was silent as drums.
+  // The compiler stamps it on gesture-generated notes; this is the same tag
+  // for hand-added ones, and the bar is already known from `barName`.
+  if (typeof getTagData(tagsIn, 'barId')?.[0] !== 'string') {
+    tags.push(`barId=${barName}`)
+  }
+
   const noteObj = makeNoteByBar(note, tags)
   barObj.push(noteObj)
 

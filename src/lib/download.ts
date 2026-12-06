@@ -7,7 +7,11 @@ import { mem } from '../core/mem'
 
 import { MidiMap } from './mapSongToTicks'
 import { addEvents, ensureTracks, saveRaw } from './midi'
-import { gmProgramOf } from './gmPrograms'
+import {
+  GM_PERCUSSION_CHANNEL,
+  gmProgramOf,
+  isGmDrums,
+} from './gmPrograms'
 import { GM_PROGRAM, InstrumentName } from './instrumentSamples'
 import { DEFAULT_TRACK_IDX, RelativeNote } from './music'
 import { trackChannel, trackInstrument } from './schemas'
@@ -236,6 +240,28 @@ const songToEvents = async (
 export const programForInstrument = (instrument: string): number =>
   GM_PROGRAM[instrument as InstrumentName] ?? gmProgramOf(instrument) ?? 0
 
+/**
+ * The MIDI channel a track's notes are WRITTEN to in an exported file.
+ *
+ * A drum-kit track goes to channel 9 whatever its index or stored channel,
+ * because that is the only thing that makes a player read its note numbers as
+ * kit pieces. Without this the kit exported as an ordinary melodic track and
+ * every DAW opened it as a piano playing very low notes — the file has no
+ * other way to say "these are drums".
+ *
+ * Deliberately separate from playback's `channelForInstrument`: export honours
+ * a track's STORED channel for melodic tracks, playback derives one from the
+ * track index, and collapsing the two would change one of those behaviours.
+ */
+export const exportChannelForTrack = (
+  track: { channel?: number | undefined },
+  trackIndex: number,
+  instrument: string
+): number =>
+  isGmDrums(instrument)
+    ? GM_PERCUSSION_CHANNEL
+    : trackChannel(track, trackIndex)
+
 export const downloadSong = async (
   tempo: number | null = startTempo,
   midiMap: MidiMap
@@ -245,7 +271,11 @@ export const downloadSong = async (
   // midi.ts stays free of mem().
   const tracks = mem().tracks
   const phaseTrackIndex = buildPhaseTrackIndex(tracks)
-  const channels = tracks.map((track, idx) => trackChannel(track, idx))
+  const channels = tracks.map((track, idx) =>
+    exportChannelForTrack(track, idx, trackInstrument(track, idx))
+  )
+  // A kit track exports program 0, which on channel 9 IS the Standard kit —
+  // the same thing `gm:drums` selects at playback.
   const programs = tracks.map((track, idx) =>
     programForInstrument(trackInstrument(track, idx))
   )

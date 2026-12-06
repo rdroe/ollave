@@ -389,10 +389,17 @@ const compileGestureAttacks = (
   return out
 }
 
+/**
+ * A tone of a gesture in play order. `strikePos` is its position in that
+ * order BEFORE muted tones are dropped — the index `strikeDurationTicks`
+ * is keyed by, so a mute silences one slot without shifting the others.
+ */
+type OrderedTone = { pitch: string; strikePos: number }
+
 const orderPitchesForGesture = (
   pitches: string[],
   gesture: Gesture
-): string[] => {
+): OrderedTone[] => {
   if (gesture.mode === 'pluck') {
     // single note only — the pluckIndex-th note of the ascending voicing
     // (default lowest), clamped so a smaller chord still sounds.
@@ -400,7 +407,7 @@ const orderPitchesForGesture = (
       (a, b) => pitchHeight(a) - pitchHeight(b)
     )
     const idx = Math.min(gesture.pluckIndex ?? 0, ascending.length - 1)
-    return [ascending[idx]]
+    return [{ pitch: ascending[idx], strikePos: 0 }]
   }
 
   // strum: a custom toneOrder (ascending-voicing indices in play order) wins;
@@ -430,14 +437,23 @@ const orderPitchesForGesture = (
     }
   }
   const muted = new Set(gesture.mutedToneIndices ?? [])
-  const audible = orderedIndices
-    .filter((i) => !muted.has(i))
-    .map((i) => ascending[i])
+  const audible: OrderedTone[] = []
+  orderedIndices.forEach((i, strikePos) => {
+    if (!muted.has(i)) audible.push({ pitch: ascending[i], strikePos })
+  })
   if (audible.length === 0) {
     throw new Error('every chord tone is muted')
   }
   return audible
 }
+
+/**
+ * The duration a legacy-path tone sounds for: its strike slot's override when
+ * one is set, else the gesture's duration. Note sources and plucks have one
+ * slot (0), so a stray override there is honoured rather than surprising.
+ */
+const strikeDuration = (gesture: Gesture, strikePos: number): number =>
+  gesture.strikeDurationTicks?.[strikePos] ?? gesture.durationTicks
 
 /**
  * Position fraction (0 ≤ t < 1) of attack idx among noteCount attacks inside
@@ -513,7 +529,7 @@ export function compileGesturesToNotes(
       }
 
       const { pitches, sourceTags } = resolvePitches(gesture, ctx)
-      const orderedPitches = orderPitchesForGesture(pitches, gesture)
+      const orderedTones = orderPitchesForGesture(pitches, gesture)
 
       const gestureBaseDelay =
         gesture.startStep * stepTicks(ctx.barSizeMultiplier)
@@ -521,12 +537,12 @@ export function compileGesturesToNotes(
       const groupId = randId('', 6)
       const layerId = randId('', 3)
 
-      orderedPitches.forEach((pitch, idx) => {
+      orderedTones.forEach(({ pitch, strikePos }, idx) => {
         const barDelay = delayForNoteIndex(
           gesture,
           gestureBaseDelay,
           idx,
-          orderedPitches.length,
+          orderedTones.length,
           ctx
         )
         const tags = [
@@ -534,7 +550,7 @@ export function compileGesturesToNotes(
           `groupId=${groupId}`,
           `layer=${layerId}`,
           `barDelay=${barDelay}`,
-          `duration=${gesture.durationTicks}`,
+          `duration=${strikeDuration(gesture, strikePos)}`,
           `velocity=${gesture.velocity}`,
           // Template offsets are surgical (strum spreads are sub-16th); 0th
           // opts out of the song UI's default 16th quantization, which would

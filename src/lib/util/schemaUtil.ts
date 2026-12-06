@@ -30,21 +30,33 @@ export function compileNotesByBarToTracks() {
   const { tracks } = mem()
   const notesByBar = notesByBarSchema.parse(mem().notesByBar)
 
-  Object.keys(notesByBar).forEach((barId) => {
+  // One pass to assign, one pass to prune. The prune used to run INSIDE the
+  // per-bar loop and rebuild `Object.keys(notesByBar)` for every candidate,
+  // i.e. O(bars³): this function runs on every compile (each chord add, tempo
+  // commit, gesture save, bar edit), and at 512 bars that loop alone was
+  // ~200ms on the main thread — past the audio lookahead, so every edit
+  // during playback stuttered. Now O(bars).
+  const liveBarIds = new Set(Object.keys(notesByBar))
+  const touchedTracks = new Set<(typeof tracks)[number]>()
+  liveBarIds.forEach((barId) => {
     const phaseIdForBar = barId.split(':')[0]
     const owningTrack = tracks.find((track) =>
       track['phase-names'].includes(phaseIdForBar)
     )
     if (owningTrack) {
       owningTrack.notesByBar[barId] = notesByBar[barId]
-      // remove excess bars from owningTrack.notesByBar
-      const trackBarsToRemove = Object.keys(owningTrack.notesByBar).filter(
-        (barId) => !Object.keys(notesByBar).includes(barId)
-      )
-      trackBarsToRemove.forEach((barId) => {
-        delete owningTrack.notesByBar[barId]
-      })
+      touchedTracks.add(owningTrack)
     }
+  })
+  // Remove bars that no longer exist from the tracks that own live bars.
+  // (Tracks that own no live bar are left alone, exactly as before: the old
+  // prune only ever ran for an `owningTrack`.)
+  touchedTracks.forEach((track) => {
+    Object.keys(track.notesByBar).forEach((barId) => {
+      if (!liveBarIds.has(barId)) {
+        delete track.notesByBar[barId]
+      }
+    })
   })
   mem().tracks = tracks
 }

@@ -204,6 +204,19 @@ export const gestureSchema = z.object({
    */
   toneOrder: z.array(z.number().int().min(0)).optional(),
   /**
+   * Per-strike duration overrides for a strummed chord source, indexed by
+   * POSITION IN PLAY ORDER — the order `toneOrder`/`direction` produce,
+   * counted BEFORE muted tones drop out. So muting a tone leaves every other
+   * slot where it was (its own slot just goes silent), and re-ordering the
+   * tones hands a slot to whichever tone now strikes there. A `null` or
+   * missing slot means `durationTicks`. Slots past the voicing's size are
+   * ignored. Ignored for pluck, note and voicing sources and whenever
+   * `attacks` is present (attacks carry their own `durationTicks`).
+   */
+  strikeDurationTicks: z
+    .array(z.number().int().positive().nullable())
+    .optional(),
+  /**
    * When present, this gesture compiles via the attacks model instead of the
    * legacy mode/spread/scope path: bar > gesture > attacks, where each
    * attack sounds a selected part of the gesture's source voicing. When

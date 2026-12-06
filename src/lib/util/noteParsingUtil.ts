@@ -11,29 +11,30 @@ export type { TagData, TagEntry, TagEntries }
  * @returns
  */
 export const parseNoteTags = (tags: string[]): TagEntries => {
-  const parsedTags = tags.reduce((accum, tag) => {
-    if (!tag.includes('=')) {
-      return [...accum, [tag, []] as [nm: string, data: TagData]]
+  // Hot path: this runs for every note on every bar rebuild (a renumber of a
+  // long phase parses ~1000 notes' tags). It used to console.log the noteId
+  // tag twice per note — with DevTools open that alone cost hundreds of
+  // milliseconds per edit — and copy the accumulator on every tag.
+  const parsedTags: TagEntries = []
+  for (const tag of tags) {
+    const eq = tag.indexOf('=')
+    if (eq < 0) {
+      parsedTags.push([tag, []] as [nm: string, data: TagData])
+      continue
     }
-    const split = tag.split('=')
-    if (split[0] === 'noteId') {
-      console.log('noteId', split[1])
-    }
+    const name = tag.slice(0, eq)
+    const raw = tag.slice(eq + 1)
 
     let tagDat: TagData = []
-    if (peprnIsNum(split[1])) {
-      tagDat = [parseFloat(split[1])]
-    } else if (isCsvArg(split[1])) {
-      tagDat = parseCsvArg(split[1])
+    if (peprnIsNum(raw)) {
+      tagDat = [parseFloat(raw)]
+    } else if (isCsvArg(raw)) {
+      tagDat = parseCsvArg(raw)
     } else {
-      tagDat = [split[1]]
+      tagDat = [raw]
     }
-
-    if (split[0] === 'noteId') {
-      console.log('noteId out', tagDat)
-    }
-    return [...accum, [split[0], tagDat]] as TagEntries
-  }, [] as TagEntries)
+    parsedTags.push([name, tagDat])
+  }
 
   return parsedTags
 }

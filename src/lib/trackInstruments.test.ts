@@ -122,4 +122,13 @@ describe('setTrackInstrumentAndSave', () => {
     expect(mem().tracks[1].instrument).toBe('piano')
     expect((await readTrackRow(trackIds[1])).instrument).toBe('piano')
   })
+
+  // The kit validates by exact name rather than by the `gm:<0-127>` shape, so
+  // it needs its own coverage: a stricter validator would reject it outright.
+  it('accepts and persists the drum kit', async () => {
+    await setTrackInstrumentAndSave(trackIds[1], 'gm:drums')
+
+    expect(mem().tracks[1].instrument).toBe('gm:drums')
+    expect((await readTrackRow(trackIds[1])).instrument).toBe('gm:drums')
+  })
 })
