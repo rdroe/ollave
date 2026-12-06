@@ -9,13 +9,18 @@ export const lengthenBar: Module = {
   help: {
     description: 'Lengthen a bar',
   },
+  options: {
+    noteIds: {
+      array: true,
+    },
+  },
   fn: lengthenBarFn,
 }
 
 export async function lengthenBarFn(
   ...args: Parameters<NonNullable<Module['fn']>>
 ) {
-  const { noteIds: noteIdsArg, amount: amountArg } = args[0]
+  const { noteIds: noteIdsArg, amount: amountArg } = args[0].args.options
 
   const { noteIds, amount } = z
     .object({
