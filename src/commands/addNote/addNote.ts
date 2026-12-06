@@ -6,32 +6,32 @@ import { mapSongToMidiTicks } from '../../lib'
 import { addNoteToBar } from '../../lib/addNote'
 import { isScaleNameWithTonic, peprnIsNum, phaseScale } from '../../lib/helpers'
 import { isNoteNameWithOctave, isStringArray } from '../../lib/util/barsUtil'
+import { legacyLiteral } from '../../lib/util/cliArgs'
 import { phaseCount, phaseExists } from '../../lib/util/phaseUtil'
 import { parseNoteTags } from '../../lib/util/tagsUtil'
 
-export default {
+const addNote: Module = {
   help: {
     description: '',
     examples: {
       'c3 --barName aphrodite:0 --tags x=1 y=2 z=3,4': `Add a c3 note at 0 with these tags`,
     },
   },
-  yargs: {
+  options: {
     tags: {
       type: 'string',
       alias: 't',
-      default: [],
       array: true,
     },
   },
-  fn: async ({
-    positionalNonCommands,
-    barName = 'default:1',
-    updatePhaseScale,
-    tags,
-    doAddSlider = true,
-  }) => {
-    const [note] = positionalNonCommands
+  fn: async ({ args }) => {
+    const {
+      barName = 'default:1',
+      updatePhaseScale,
+      tags,
+      doAddSlider = true,
+    } = args.options
+    const [note] = args.positional
     if (!isNoteNameWithOctave(note)) {
       throw new Error('Note must be a valid note name')
     }
@@ -75,9 +75,11 @@ export default {
       note,
       barName,
       parsedNoteTags,
-      z.boolean().parse(doAddSlider)
+      z.boolean().parse(legacyLiteral(doAddSlider))
     )
     setLatestMap(mapSongToMidiTicks())
     return noteObj
   },
-} as Module
+}
+
+export default addNote
