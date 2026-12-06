@@ -71,7 +71,7 @@ export const songInvocation = createStore<SongInvocation>((set) => ({
   setReady: (ready: boolean) => set({ ready }),
 }))
 
-export default {
+const song: Module = {
   fn: async () => {
     return null
   },
@@ -88,6 +88,10 @@ export default {
         // 3. The evaluator is not re-entrant: fakeCli from inside a running
         //    command silently no-ops, so kick it off after this evaluation
         //    completes.
+        // Under peprn 1.0, traps 2 and 3 and the dataWait stall described
+        // below no longer exist: app.run splits lines itself and runs them in
+        // order, and a run started from inside a running command completes.
+        // The driver below still dispatches keyup; 1.0 submits on keydown.
         const lines = [
           'phase aphrodite 10',
           'phase aphrodite scale C major',
@@ -146,10 +150,11 @@ export default {
       },
     },
     load: {
-      fn: async ({ positionalNonCommands }) => {
+      fn: async ({ args }) => {
         songInvocation.getState().setReady(false)
-        const [songId] = positionalNonCommands
-        if (!z.number().safeParse(songId).success) {
+        const [songId] = args.positional
+        const parsedSongId = z.number().safeParse(songId)
+        if (!parsedSongId.success) {
           return {
             formatted: {
               error: 'no song id provided or it is not a number',
@@ -157,7 +162,7 @@ export default {
           }
         }
         stopCueObservable()
-        await loadAndInitSongAndTracks(songId)
+        await loadAndInitSongAndTracks(parsedSongId.data)
         const loadedSong = mem().song
         if (loadedSong) afterLoadSong(loadedSong)
         const result = await initLoadedSong()
@@ -289,8 +294,8 @@ export default {
       },
     },
     updateBarDelays: {
-      fn: async ({ positionalNonCommands }) => {
-        const [note, barDelay] = positionalNonCommands
+      fn: async ({ args }) => {
+        const [note, barDelay] = args.positional
         const updatedNotes = updateBarDelays(
           z.string().parse(note),
           z.number().parse(barDelay)
@@ -303,14 +308,14 @@ export default {
       },
     },
     out: {
-      yargs: {
+      options: {
         all: {
           alias: 'a',
           type: 'boolean',
-          default: false,
         },
       },
-      fn: async ({ all = false }) => {
+      fn: async ({ args }) => {
+        const { all = false } = args.options
         if (all) {
           return mem()
         }
@@ -351,21 +356,21 @@ export default {
       },
     },
     moveCursorTo: {
-      fn: async ({ positionalNonCommands }) => {
-        const tick = z.number().parse(positionalNonCommands[0])
+      fn: async ({ args }) => {
+        const tick = z.number().parse(args.positional[0])
         stopCueObservable()
         startCueObservable(tick)
       },
     },
     dl: {
-      yargs: {
+      options: {
         played: {
           alias: 'p',
           type: 'boolean',
-          default: false,
         },
       },
-      fn: async ({ played = false }) => {
+      fn: async ({ args }) => {
+        const { played = false } = args.options
         const downloadableSong = mem().song
         if (!downloadableSong) {
           throw new Error('no song in memory')
@@ -431,7 +436,9 @@ export default {
       },
     },
   },
-} as Module
+}
+
+export default song
 
 function printSong(m: Mem) {
   const tracks = m.tracks.map((track) => {
