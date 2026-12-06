@@ -1,9 +1,11 @@
+import type { Module } from 'peprn'
 import { Note } from 'tonal'
 
 import { mem } from '../../core/mem'
 import { setLatestMap } from '../../core/observables'
 import { caculateNoteDelay } from '../../lib/addChord'
 import { mapSongToMidiTicks } from '../../lib/mapSongToTicks'
+import { scalarPositionals } from '../../lib/util/cliArgs'
 import { NoteByBar } from '../../lib/schemas'
 
 // En-masse note arranging: apply a timing pattern to a whole group, bar, or
@@ -140,11 +142,8 @@ export default {
   },
   submodules: {
     group: {
-      fn: async ({
-        positionalNonCommands,
-      }: {
-        positionalNonCommands: (string | number)[]
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
         const [groupIdRaw, ...patternRaw] = positionalNonCommands
         const groupId = String(groupIdRaw)
         const notes = collectNotes(
@@ -159,11 +158,8 @@ export default {
       },
     },
     bar: {
-      fn: async ({
-        positionalNonCommands,
-      }: {
-        positionalNonCommands: (string | number)[]
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
         const [barNameRaw, ...patternRaw] = positionalNonCommands
         const barName = String(barNameRaw)
         const notes = mem().notesByBar[barName]
@@ -180,11 +176,8 @@ export default {
       },
     },
     phase: {
-      fn: async ({
-        positionalNonCommands,
-      }: {
-        positionalNonCommands: (string | number)[]
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
         const [phaseNameRaw, ...patternRaw] = positionalNonCommands
         const phaseName = String(phaseNameRaw)
         const pattern = parsePattern(patternRaw)
@@ -211,11 +204,8 @@ export default {
       },
     },
     shift: {
-      fn: async ({
-        positionalNonCommands,
-      }: {
-        positionalNonCommands: (string | number)[]
-      }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
         const [targetRaw, ticksRaw] = positionalNonCommands
         const target = String(targetRaw)
         const ticks = Number(ticksRaw)
@@ -242,4 +232,4 @@ export default {
       },
     },
   },
-}
+} satisfies Module
