@@ -1,6 +1,6 @@
 // Unit tests for rangeUtil
 import type { Module } from 'peprn'
-import type { LegacyParsedCli } from './legacyCli'
+import { scalarPositionals } from './cliArgs'
 import {
   accessConversionStore,
   conversionStore,
@@ -34,11 +34,7 @@ const testRangeStore: {
 }
 
 export const testRangeInner: Module = {
-  fn: ({
-    'peprn:ancestralDepth': ancestralDepth,
-  }: LegacyParsedCli & {
-    'peprn:ancestralDepth'?: number
-  }) => {
+  fn: ({ depth: ancestralDepth }) => {
     if ((ancestralDepth ?? 0) > 0) {
       return Promise.resolve({
         formatted: store['testRange'],
@@ -86,11 +82,13 @@ export const testRangeInner: Module = {
   },
   submodules: {
     input: {
-      fn: async ({
-        positionalNonCommands,
-      }: LegacyParsedCli & { positionalNonCommands: [number] }) => {
+      fn: async ({ args }) => {
+        const [input] = scalarPositionals(args.positional)
         console.log('input', store['testRange'].input)
-        updateRangeInputInner('testRange', positionalNonCommands[0])
+        if (typeof input !== 'number') {
+          throw new Error(`testRange input: expected a number, got ${String(input)}`)
+        }
+        updateRangeInputInner('testRange', input)
       },
     },
     cleanup: {
@@ -112,11 +110,7 @@ export const testRangeInner: Module = {
 }
 
 export const testReadableRange: Module = {
-  fn: ({
-    'peprn:ancestralDepth': ancestralDepth,
-  }: LegacyParsedCli & {
-    'peprn:ancestralDepth'?: number
-  }) => {
+  fn: ({ depth: ancestralDepth }) => {
     console.log('ancestralDepth', ancestralDepth)
     if ((ancestralDepth ?? 0) > 0) {
       return Promise.resolve({
@@ -214,9 +208,8 @@ export const testReadableRange: Module = {
   },
   submodules: {
     input: {
-      fn: async ({
-        positionalNonCommands,
-      }: LegacyParsedCli & { positionalNonCommands: [string] }) => {
+      fn: async ({ args }) => {
+        const positionalNonCommands = scalarPositionals(args.positional)
         console.log('input', conversionStore['testReadableRange'].input)
         updateRange('testReadableRange', `${positionalNonCommands[0]}`)
       },
@@ -503,13 +496,8 @@ export const testRangeUtil: Module = {
       'errors': 'Test error handling and validation',
     },
   },
-  fn: async ({
-    positionalNonCommands,
-    'peprn:ancestralDepth': ancestralDepth,
-  }: LegacyParsedCli & {
-    'peprn:ancestralDepth'?: number
-  }) => {
-    const [testName] = positionalNonCommands as [string | undefined]
+  fn: async ({ args, depth: ancestralDepth }) => {
+    const [testName] = scalarPositionals(args.positional)
     if ((ancestralDepth ?? 0) > 0) {
       return Promise.resolve({
         formatted: testRangeUtilStore.testResults,
