@@ -35,7 +35,10 @@ const tickCounts_ = {
   [ONE_TWENTY_EIGHTH]: (ppq * 4) / 128, // 4
 } as { [key: string]: number }
 
-;(window as any).tickCounts = tickCounts_
+// guarded so the module can be imported outside a browser
+if (typeof window !== 'undefined') {
+  ;(window as any).tickCounts = tickCounts_
+}
 export const tickCounts = tickCounts_
 
 export const oneTwentyEighthCounts = {

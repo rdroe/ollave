@@ -1,4 +1,4 @@
-import { fetchSongAndTracksBySongId } from '../fetch'
+import { fetchSongAndTracksBySongId } from '../fetchSongAndTracks'
 import { NoteByBar } from '../schemas'
 import { randId } from '../util/common'
 import { browser } from 'user-tables'

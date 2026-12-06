@@ -1,9 +1,9 @@
 import { Observable } from 'rxjs'
 
 import type { ProgressionOptions } from '../lib/graphh'
-import { NoteByBar } from '../lib/schemas'
-import { SongRecord } from '../lib/types'
-import { PhaseRecord } from '../lib/util/phaseTypes'
+import type { NoteByBar } from '../lib/schemas'
+import type { SongRecord } from '../lib/types'
+import type { PhaseRecord } from '../lib/util/phaseTypes'
 
 // Forward declarations to avoid circular imports
 export type BarTagPercent = any

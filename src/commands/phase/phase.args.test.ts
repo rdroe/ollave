@@ -42,8 +42,15 @@ vi.mock('../../core/observables', () => ({
 vi.mock('../../lib/mapSongToTicks', () => ({
   mapSongToMidiTicks: () => 'map',
 }))
-vi.mock('../../lib', () => ({
+// phase.ts imports these from their own modules, not the lib barrel
+vi.mock('../../lib/graphh', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/graphh')>()),
   allScales: ['major', 'minor'],
+}))
+vi.mock('../../lib/shared/midiMappingCore', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../lib/shared/midiMappingCore')
+  >()),
   DEFAULT_VELOCITY: 100,
 }))
 vi.mock('../../lib/helpers', () => ({

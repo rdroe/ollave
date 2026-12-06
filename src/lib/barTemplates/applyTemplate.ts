@@ -1,5 +1,6 @@
-import { mem, setLatestMap } from '../../core'
-import { mapSongToMidiTicks } from '../index'
+import { mem } from '../../core/mem'
+import { setLatestMap } from '../../core/observables/compilationObservable'
+import { mapSongToMidiTicks } from '../mapSongToTicks'
 import { makeNoteByBar, NoteByBar } from '../schemas'
 import { randId } from '../util/common'
 

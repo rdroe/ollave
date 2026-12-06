@@ -1,8 +1,7 @@
 import { z } from 'zod'
 
-import { TagData } from './schemaTypes'
+import type { TagData } from './schemaTypes'
 import { elementsById } from './ui/elements'
-import { addStartEnd } from './ui/note/startEnd'
 import { randId } from './util/common'
 import { noteByBarSchema, tagsSchema } from './util/noteByBarSchema'
 import { parseNoteTags } from './util/noteParsingUtil'
@@ -171,7 +170,12 @@ export const makeNoteByBar = (
       controls1.appendChild(noteElem)
     }
 
-    addStartEnd(noteId)
+    // loaded on demand: a static import made this schema module reach UI
+    // code, core/mem and window at import time, and closed an import cycle
+    // back through util/barsUtil
+    void import('./ui/note/startEnd').then(({ addStartEnd }) =>
+      addStartEnd(noteId)
+    )
   }
   return retObj
 }

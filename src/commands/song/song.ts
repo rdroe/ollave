@@ -2,7 +2,7 @@ import fakeCli from '../../lib/peprnApp'
 import type { Module } from 'peprn'
 import { browser } from 'user-tables'
 import { z } from 'zod'
-import { createStore, useStore } from 'zustand'
+import { useStore } from 'zustand'
 import { useShallow } from 'zustand/shallow'
 
 import { Mem, mem } from '../../core/mem'
@@ -32,6 +32,7 @@ import { SongRecord, TrackRecord } from '../../lib/types'
 import { getLastChordLayerName } from '../../lib/util/barsUtil'
 import { updateBarDelays } from '../../lib/util/notesUtil'
 import { onLoadSongCallbacks } from '../../lib/util/songUtil'
+import { songInvocation } from './songInvocation'
 import {
   groupNotesByFirstTagDatum,
   parseNoteTags,
@@ -54,10 +55,7 @@ const afterLoadSong = (song: SongRecord) => {
   })
 }
 
-type SongInvocation = {
-  ready: boolean
-  setReady: (ready: boolean) => void
-}
+export { songInvocation }
 export const useSongReady = () => {
   return useStore(
     songInvocation,
@@ -66,10 +64,6 @@ export const useSongReady = () => {
     })
   )
 }
-export const songInvocation = createStore<SongInvocation>((set) => ({
-  ready: false,
-  setReady: (ready: boolean) => set({ ready }),
-}))
 
 const song: Module = {
   fn: async () => {

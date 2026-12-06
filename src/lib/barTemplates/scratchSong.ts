@@ -1,11 +1,11 @@
+import { mem, Mem } from '../../core/mem'
 import {
   airSpeedArgFromTempo,
-  mem,
-  Mem,
   setAirSpeed,
-  songObservables,
-} from '../../core'
-import { mapSongToMidiTicks, music } from '../index'
+} from '../../core/observables/masterTicksObservable'
+import * as songObservables from '../../core/observables/songObservables'
+import { mapSongToMidiTicks } from '../mapSongToTicks'
+import * as music from '../music'
 import { makeNoteByBar } from '../schemas'
 import { chordGraphCreate } from '../util/graphUtil'
 

@@ -5,7 +5,7 @@ import { createStore, useStore } from 'zustand'
 
 import { mem } from '../core/mem'
 import { setLatestMap } from '../core/observables/compilationObservable'
-import { mapSongToMidiTicks } from '../lib'
+import { mapSongToMidiTicks } from '../lib/mapSongToTicks'
 import { NoteByBar } from '../lib/schemas'
 import { getNoteByBar } from '../lib/util/notesUtil'
 import { TagData } from '../lib/util/tagsUtil'

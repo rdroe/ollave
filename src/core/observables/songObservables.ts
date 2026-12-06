@@ -1,7 +1,7 @@
 import { DEFAULT_DURATION } from 'jsmidgen'
 import { Observable, Subscription } from 'rxjs'
 
-import { DEFAULT_VELOCITY } from '../../lib'
+import { DEFAULT_VELOCITY } from '../../lib/shared/midiMappingCore'
 import { barsAtMidi, BarTagPercent } from '../../lib/mapSongToTicks'
 import { DEFAULT_TRACK_IDX, playTriads } from '../../lib/music'
 import { trackMuted } from '../../lib/schemas'

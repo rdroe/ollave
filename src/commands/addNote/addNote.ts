@@ -2,7 +2,7 @@ import type { Module } from 'peprn'
 import { z } from 'zod'
 
 import { setLatestMap } from '../../core/observables'
-import { mapSongToMidiTicks } from '../../lib'
+import { mapSongToMidiTicks } from '../../lib/mapSongToTicks'
 import { addNoteToBar } from '../../lib/addNote'
 import { isScaleNameWithTonic, peprnIsNum, phaseScale } from '../../lib/helpers'
 import { isNoteNameWithOctave, isStringArray } from '../../lib/util/barsUtil'

@@ -20,7 +20,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../core/observables', () => ({
   setLatestMap: mocks.setLatestMap,
 }))
-vi.mock('../../lib', () => ({ mapSongToMidiTicks: mocks.mapSongToMidiTicks }))
+vi.mock('../../lib/mapSongToTicks', () => ({
+  mapSongToMidiTicks: mocks.mapSongToMidiTicks,
+}))
 vi.mock('../../lib/addNote', () => ({ addNoteToBar: mocks.addNoteToBar }))
 vi.mock('../../lib/helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/helpers')>()),

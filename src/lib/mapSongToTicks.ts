@@ -17,11 +17,18 @@ const startSpeedRef_ = {
   START_SPEED: 1,
 }
 
-;(window as unknown as { startSpeedRef: typeof startSpeedRef_ }).startSpeedRef =
-  startSpeedRef_
+// guarded so the module can be imported outside a browser; outside one the
+// value is read from the same object the browser path publishes on window
+if (typeof window !== 'undefined') {
+  ;(window as unknown as { startSpeedRef: typeof startSpeedRef_ }).startSpeedRef =
+    startSpeedRef_
+}
 export const START_SPEED = (
-  window as unknown as { startSpeedRef: typeof startSpeedRef_ }
-).startSpeedRef.START_SPEED
+  typeof window !== 'undefined'
+    ? (window as unknown as { startSpeedRef: typeof startSpeedRef_ })
+        .startSpeedRef
+    : startSpeedRef_
+).START_SPEED
 
 export type MidiMap = {
   [tick: number]: {

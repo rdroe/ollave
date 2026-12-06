@@ -1,4 +1,4 @@
-import { songInvocation } from '../../commands/song/song'
+import { songInvocation } from '../../commands/song/songInvocation'
 import { mem } from '../../core/mem'
 import { setLatestMap, suspendRealtimeTick } from '../../core/observables'
 import {

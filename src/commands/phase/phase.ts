@@ -3,7 +3,8 @@ import { z } from 'zod'
 
 import { mem } from '../../core/mem'
 import { setLatestMap } from '../../core/observables'
-import { allScales, DEFAULT_VELOCITY } from '../../lib'
+import { allScales } from '../../lib/graphh'
+import { DEFAULT_VELOCITY } from '../../lib/shared/midiMappingCore'
 import { isNum, isString } from '../../lib/helpers'
 import {
   legacyLiteral,

@@ -1,4 +1,4 @@
-import { parseCsvArg } from './barsUtil'
+import { parseCsvArg } from './common'
 import { strjson } from './common'
 import {
   abbrev,
