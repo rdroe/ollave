@@ -48,3 +48,18 @@ export const scalarPositionals = (positional: readonly unknown[]): CliScalar[] =
  */
 export const legacyOptionValue = (value: unknown): unknown =>
   Array.isArray(value) && value.length === 1 ? value[0] : value
+
+/**
+ * An option value with 0.4.x's literal parsing restored.
+ *
+ * 0.4.x JSON-parsed the value tokens `true`, `false` and `null` into real
+ * values; 1.0 leaves them as strings, so `--addSlider false` would be truthy.
+ * Those three strings map back to their values; everything else passes
+ * through untouched.
+ */
+export const legacyLiteral = (value: unknown): unknown => {
+  if (value === 'true') return true
+  if (value === 'false') return false
+  if (value === 'null') return null
+  return value
+}

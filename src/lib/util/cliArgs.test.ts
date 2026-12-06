@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { legacyOptionValue, scalarPositionals } from './cliArgs'
+import { legacyLiteral, legacyOptionValue, scalarPositionals } from './cliArgs'
 
 describe('scalarPositionals', () => {
   it('returns strings and numbers unchanged', () => {
@@ -42,5 +42,22 @@ describe('legacyOptionValue', () => {
     expect(legacyOptionValue('x')).toBe('x')
     expect(legacyOptionValue(undefined)).toBeUndefined()
     expect(legacyOptionValue([])).toEqual([])
+  })
+})
+
+describe('legacyLiteral', () => {
+  it('maps the strings true, false and null to their values, as 0.4 did', () => {
+    expect(legacyLiteral('true')).toBe(true)
+    expect(legacyLiteral('false')).toBe(false)
+    expect(legacyLiteral('null')).toBeNull()
+  })
+
+  it('passes everything else through untouched', () => {
+    expect(legacyLiteral('x')).toBe('x')
+    expect(legacyLiteral('False')).toBe('False')
+    expect(legacyLiteral(0)).toBe(0)
+    expect(legacyLiteral(true)).toBe(true)
+    expect(legacyLiteral(undefined)).toBeUndefined()
+    expect(legacyLiteral(['false'])).toEqual(['false'])
   })
 })
