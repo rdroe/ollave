@@ -14,8 +14,9 @@ imports `ollave/lib` 14 times and `ollave/lib/util/notesUtil` 5 times, so
 peprn's `Module`/`ParsedCli` are part of ollave's public surface. Changing peprn
 changes ollave's API whether or not we intend it.
 
-Ending that leak is a goal of this migration, not a side effect. `legacyCli.ts`
-is the first step; phase 5 finishes it.
+Ending that leak is a goal of this migration, not a side effect. It is done:
+after phase 5 only `public/js/commands/**` and `lib/peprnApp.d.ts` import
+peprn, pinned by `src/peprnBoundary.test.ts`.
 
 ## What changed upstream
 
@@ -55,8 +56,7 @@ The conversion recipe, applied per `fn`:
 | `args.positionalNonCommands` | `args.positional` |
 | `args['$']`, `{ $: $ }` | `args.wildcards` |
 | `args.someOption` | `args.options.someOption` |
-| `fn: async (args, familialCalls)` | `fn: async ({ args, children })` |
-| `familialCalls['phase $']` | `children['phase $']` |
+| `fn: async (args, familialCalls)` | `fn: async ({ args, children })` — but a child can no longer see its parent's result: `children` holds the results of DEEPER modules, keyed by the command path as typed, and children run before their parent |
 | `yargs: {...}` | `options: {...}` |
 
 `positional` being `unknown[]` is the one that costs: each read needs a guard,
@@ -97,8 +97,9 @@ of peprn.
 - `@types/node` restored as a devDependency. It was transitive through 0.4.12;
   swapping versions removed 61 packages and took the `NodeJS` namespace with it.
 - 15 broken import paths rewritten.
-- `src/lib/util/legacyCli.ts` — ollave's own statement of the OLD arg shape.
-  This is the seam. `grep LegacyParsedCli` counts what phase 2 still owes.
+- `src/lib/util/legacyCli.ts` — ollave's own statement of the OLD arg shape,
+  the seam for phase 2. Deleted in `7b44378` once the last `LegacyParsedCli`
+  went.
 - `src/lib/peprnApp.ts` — the app registry peprn used to own, plus `fakeCli`
   over `app.run`. Registered in `myapp.ts` and `chord.test.ts`.
 - `tempo.ts` converted as the proof.
@@ -110,9 +111,14 @@ Compile errors 47→44 (every missing-module error gone).
 signatures first would have meant rewriting 63 functions with three quarters of
 the oracle switched off.
 
-## Phase 2 — convert the command modules
+## Phase 2 — convert the command modules — DONE (`7148421` onward)
 
-Ten files, 63 `fn` signatures. Remaining work, measured:
+Result: 0 type errors; 1230 of 1230 tests in 65 files after phases 2–4 were
+integrated. Argument narrowing lives in `src/lib/util/cliArgs.ts`
+(`scalarPositionals`, `legacyOptionValue`, `legacyLiteral`). The user-visible
+parsing differences are listed under 1.0.0 in `CHANGELOG.md`.
+
+Ten files, 63 `fn` signatures. The work as measured before it started:
 
 - 115 `positionalNonCommands` (37 of them in tests — phase 3)
 - 14 `LegacyParsedCli` references
@@ -141,7 +147,9 @@ is the cheapest way to firm up this phase.
 
 Run `yarn test` after each file. 1041 tests are the oracle.
 
-## Phase 3 — `chord.ts` and `chord.test.ts`
+## Phase 3 — `chord.ts` and `chord.test.ts` — DONE (`a4dd458`)
+
+Both failing tests below pass; 1231 of 1231 tests in 66 files at `296eb6e`.
 
 Separate because it is disproportionate and because it owns both currently
 failing tests:
@@ -160,7 +168,14 @@ rethrows task errors deliberately, which is why it surfaced with a usable stack.
 test file is rewritten alongside the code it verifies, so the oracle is briefly
 down. Convert the command first, run, then the test.
 
-## Phase 4 — re-entrancy and `fakeCli` semantics
+## Phase 4 — re-entrancy and `fakeCli` semantics — DONE (`31ade53`)
+
+`peprnApp.fakeCli` now resolves to the CHILDMOST module's own result (its key
+in `task.result` is the command path as typed), runs `internal`, and throws on
+a task error, an unknown command, or anything other than exactly one task.
+A nested run inside a running command completes (1.0's `app.run` takes no
+lock); this is pinned in `src/lib/peprnApp.test.ts`. The notes below are the
+pre-phase analysis.
 
 Small in lines, unpredictable in outcome, and the only phase that does not
 scale with typing speed.
@@ -182,9 +197,22 @@ Gaps deliberately left in `peprnApp.ts`, all documented there:
 
 This phase wants the peprn author's judgement, not a mechanical pass.
 
-## Phase 5 — modernization this major permits
+## Phase 5 — modernization this major permits — DONE
 
-Independent of peprn, but breaking, so it belongs in this release:
+Measured at the end: 0 type errors; 1262 of 1262 tests in 70 files. madge
+circular: 29 → 1 (`core/mem > core/types > lib/schemas > lib/ui/note/startEnd`,
+a type-only edge plus a dynamic `import()`); runtime cycles with type-only
+imports skipped: 29 → 0, pinned by `src/importCycles.test.ts`. App subpaths
+importing in plain node: 15 → 21 of 44 (`src/lib/importHygiene.subpaths.test.ts`);
+the rest reach `user-tables`, Tone.js or `window.realtimeTickRef` and need a
+redesign. No module hung — the failures throw at once. `package.json` has an
+explicit 46-entry exports map (`src/packageExports.test.ts`). The range test
+commands moved to `src/commands/rangeUtilTests/` and left the `lib/util`
+barrel; the published `.d.ts` files that import peprn are
+`public/js/commands/**` and `lib/peprnApp.d.ts` only. `peprnIsNum` and the
+`cliArgs` JSDoc still contain the word.
+
+The brief, as written before the phase:
 
 - **Import-time side effects.** `ollave/lib/schemas` reaches `ui/elements` and
   therefore `window` at import time. It does not fail, it HANGS node — the
@@ -196,17 +224,22 @@ Independent of peprn, but breaking, so it belongs in this release:
   vite `manualChunks`.
 - **A real `exports` map** with explicit subpaths. The app pins 12+, currently
   served by a `./lib/*` glob.
-- **Finish the type leak removal.** Delete `legacyCli.ts` when the last
-  `LegacyParsedCli` goes, and stop re-exporting peprn types from ollave's
-  public surface, so the next peprn major is not automatically an ollave major.
+- **Finish the type leak removal.** Stop re-exporting peprn types from
+  ollave's public surface (`legacyCli.ts` was already deleted in phase 2), so the next peprn major is not automatically an ollave major.
 
 ## Phase 6 — release
 
-1. `master` merge, version → `1.0.0`
+The remaining work.
+
+1. `master` merge (version is already `1.0.0` in `package.json`)
 2. `yarn ts-build && yarn js-build && yarn test`
 3. `npm publish` (OTP)
 4. App: `web/package.json` → `^1.0.0`, `yarn install`,
-   `rm -rf web/node_modules/.vite`, type-check, checks, build
+   `rm -rf web/node_modules/.vite`, type-check, checks, build. This is a code
+   migration, not only a version bump: the app imports `fakeCli` from `peprn`
+   in 8 files (it must come from `ollave/lib/peprnApp`, with the app handle
+   passed to `registerApp`) and `useCreateApp` from `peprn/browser` in 2.
+   `OllavePage.tsx` also calls `lengthenBarFn` with the old flat argument.
 5. Deploy per the app's `DEPLOYMENT.md` — push first, verify `0 0`, then the
    server steps, then verify the deployed SHA and grep the live bundle
 

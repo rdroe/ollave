@@ -2,6 +2,91 @@
 
 All notable changes to this project are documented here.
 
+## 1.0.0
+
+### Changed — peprn 0.4.12 → 1.0.0
+
+Every command module is rewritten for peprn 1.0: `options` in place of
+`yargs`, and each `fn` reads the structured `Args` (`args.positional`,
+`args.wildcards`, `args.options`) instead of 0.4's flat bag. Outside
+`ollave/commands` and `ollave/lib/peprnApp`, no published `.d.ts` imports
+peprn any more, so a future peprn major need not be an ollave major.
+
+### Breaking — an explicit `exports` map
+
+The `./lib/*` glob, `typesVersions` and the dangling `main` are gone. Each
+subpath is listed with `types` before `default`: `./commands`, `./core`,
+`./lib`, `./subscribers`, `./package.json` and 41 `./lib/...` subpaths (the
+set the app imports). Any other deep import, such as `ollave/lib/words` or
+`ollave/lib/util/rangeUtil`, now fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`.
+`./cli` is removed; its target had not existed since `src/cli.ts` was deleted.
+TypeScript consumers need `moduleResolution` `bundler`, `node16` or
+`nodenext`; `node` (Node10) no longer finds the subpaths.
+
+### Breaking — `fakeCli` is ollave's, in `ollave/lib/peprnApp`
+
+peprn 1.0 has no `fakeCli` and no app singleton. ollave now exports
+`fakeCli(rawInput, appId = 'cli')` with `registerApp`, `getApp` and
+`DEFAULT_APP_ID` from `ollave/lib/peprnApp`; the handle `createApp` returns
+must be passed to `registerApp` first. Like 0.4's, it resolves to the
+childmost command's own return value and never writes history. Unlike 0.4's,
+it throws when the command errors, when the command is unknown (0.4 resolved
+to undefined), and when the input is not exactly one command line.
+
+### Breaking — command `fn`s take an `Invocation`
+
+Exported command `fn`s have peprn 1.0's signature,
+`({ args, children, path, depth, app })`. `lengthenBarFn` reads
+`args.options.noteIds` and `args.options.amount`, so a direct call with the
+old flat object (`{ noteIds, amount }`) no longer type-checks; pass an
+`Invocation` whose `args.options` carries them. The `addNote` and `addChord` defaults are published as their object
+literals (`satisfies Module`), and the other defaults as `Module<unknown>`.
+`testRangeInner`, `testReadableRange` and `testRangeUtil` are no longer
+re-exported from `ollave/lib/util` (or `util` on `ollave/lib`).
+
+### Changed — command-line parsing, as a user of the commands sees it
+
+- Quoted numbers stay strings: `song load "5"`, `phase a "4"`,
+  `testRange input "5"` and `--arp "1"` now fail or take the string path where
+  0.4 coerced them. A quoted `'007'` stays `'007'`.
+- Numbers need a leading digit: `.5` and `-.5` are strings, so
+  `--amount .5`, `song moveCursorTo .5` and `phase a .5` now fail or no longer
+  set a count. Write `0.5`.
+- Bare flags are `true`: `--addSlider` on addChord now adds the slider and
+  `phase a follows b --off` now unfollows. A bare `--barName`, `--amount`,
+  `--arp`, `--scaleTonic`, `--scaleName` or `--updatePhaseScale` now throws its
+  validation error where 0.4 ignored it.
+- A single-value option takes one token; the rest become positionals. Lines
+  such as `addNote --barName p:0 c3` and `analyze C,F --tonic C --scale major G C`
+  now work, while `--scale harmonic minor` takes `harmonic` and passes `minor`
+  as a chord name. A repeated option keeps its last value.
+- Option values are no longer JSON-parsed (`--arp [0,0.5,1]` throws), except
+  `true`/`false` on `--addSlider` and `--doAddSlider`. String options stay
+  strings: `--phase 2` looks up phase `'2'`, `--figures 6` is applied.
+- `--length`, `--seed`, `--dotted` and `--bars` reject non-numbers with a
+  ParseError instead of falling back to the default.
+- `--bar-Ids` no longer reaches `barIds`; use `--barIds` or `-b`.
+- In a chain (`copy bars ...`, `arrange ...`, `phase a follows 3`, `testRange
+  input ...`) the subcommand runs before its parent, and the parent does not
+  run if the subcommand throws. In `phase <a> follows <N>` the subcommand gets
+  the phase name, and `phaseCount` only runs if it succeeds.
+- `getTriadByRomanNumeral` rejects with a ZodError, not a TypeError, when
+  progressions returns an error.
+- The demo app awaits init before it registers and binds the textarea, and
+  keeps history in localStorage instead of Dexie.
+
+### Changed — imports
+
+- No runtime import cycles remain (29 before). Modules inside the package
+  import concrete modules rather than the barrels.
+- `ollave/lib/schemas`, `lib/trackResolve`, `lib/mapSongToTicks`,
+  `lib/util/graphUtil`, `lib/cadence` and `lib/util/constantsUtil` no longer
+  touch `window` at import time: they load from source under vite-node, or
+  through a bundler, without browser globals. `core/mem`, `constantsUtil` and `mapSongToTicks` set their
+  `window` globals only when `window` exists; in test mode `makeNoteByBar`
+  loads `ui/note/startEnd` lazily.
+- Importing `ollave/core` alone no longer evaluates the `ollave/lib` barrel.
+
 ## 0.9.5
 
 ### Added — `gm:drums`, a real General MIDI drum kit
