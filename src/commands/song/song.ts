@@ -91,7 +91,7 @@ const song: Module = {
         // Under peprn 1.0, traps 2 and 3 and the dataWait stall described
         // below no longer exist: app.run splits lines itself and runs them in
         // order, and a run started from inside a running command completes.
-        // The driver below still dispatches keyup; 1.0 submits on keydown.
+        // The driver below dispatches keydown, which is what 1.0 submits on.
         const lines = [
           'phase aphrodite 10',
           'phase aphrodite scale C major',
@@ -120,7 +120,7 @@ const song: Module = {
             () => {
               cliEl.value = line
               cliEl.dispatchEvent(
-                new KeyboardEvent('keyup', {
+                new KeyboardEvent('keydown', {
                   key: 'Enter',
                   shiftKey: false,
                   bubbles: true,
