@@ -36,7 +36,7 @@ vi.mock('./lib', () => ({
   music: { playTriads: vi.fn(), isReady: () => false },
 }))
 vi.mock('./lib/schemas', () => ({ updateTestMode: vi.fn() }))
-vi.mock('./lib/util', () => ({
+vi.mock('./commands/rangeUtilTests/rangeUtilTests', () => ({
   testRangeInner: { fn: () => 'testRange' },
   testReadableRange: { fn: () => 'testReadableRange' },
   testRangeUtil: { fn: () => 'testRangeUtil' },

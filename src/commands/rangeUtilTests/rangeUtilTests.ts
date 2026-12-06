@@ -1,6 +1,6 @@
 // Unit tests for rangeUtil
 import type { Module } from 'peprn'
-import { scalarPositionals } from './cliArgs'
+import { scalarPositionals } from '../../lib/util/cliArgs'
 import {
   accessConversionStore,
   conversionStore,

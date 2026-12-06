@@ -10,7 +10,7 @@ import {
 } from './commands/song/list'
 import { music } from './lib'
 import { updateTestMode } from './lib/schemas'
-import { testRangeInner, testReadableRange, testRangeUtil } from './lib/util'
+import { testRangeInner, testReadableRange, testRangeUtil } from './commands/rangeUtilTests/rangeUtilTests'
 import { init as songInit } from './lib/util/songUtil'
 import { createDimensionalExampleAlphadex } from './lib/songGanttDemos/dimensionalExampleAlphadex'
 import { createDimensionalExampleDatetime } from './lib/songGanttDemos/dimensionalExampleDatetime'
