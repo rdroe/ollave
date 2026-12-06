@@ -1,7 +1,7 @@
 import type { Module } from 'peprn'
 import { mem } from '../../core/mem'
 
-export default {
+const debug: Module = {
     fn: () => Promise.resolve(),
     submodules: {
 
@@ -18,4 +18,6 @@ export default {
         }
     }
 
-} as Module
+}
+
+export default debug

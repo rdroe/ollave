@@ -8,8 +8,9 @@ import {
   tempoFromAirSpeed,
 } from '../../core/observables/masterTicksObservable'
 import { addTempoSlider } from '../../lib/addTempoSlider'
+import { legacyLiteral } from '../../lib/util/cliArgs'
 
-export default {
+const tempo: Module = {
   help: {
     description: 'Change the speed of a phase',
     examples: {
@@ -23,7 +24,7 @@ export default {
     // and options are namespaced under `options` instead of sitting at the top
     // level alongside them.
     const [speed] = args.positional
-    const addSlider = args.options.addSlider ?? true
+    const addSlider = legacyLiteral(args.options.addSlider ?? true)
     if (typeof speed !== 'number') throw new Error('Speed must be a number')
     setAirSpeed(speed)
     const currTick = exportableTick()
@@ -37,4 +38,6 @@ export default {
       addTempoSlider('#controls-1')
     }
   },
-} as Module
+}
+
+export default tempo
