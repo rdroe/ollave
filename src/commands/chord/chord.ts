@@ -1,4 +1,4 @@
-import type { Module } from 'peprn'
+import type { Args, Invocation, Module } from 'peprn'
 
 import { mem } from '../../core/mem'
 import {
@@ -26,6 +26,7 @@ import { randomProgression } from '../../lib/randomProgression'
 import { sequenceById, sequences } from '../../lib/sequences'
 import { spanById, spans } from '../../lib/spans'
 import { parseChordCsvArg } from '../../lib/util/barsUtil'
+import { legacyOptionValue, scalarPositionals } from '../../lib/util/cliArgs'
 import { chordGraphCreate } from '../../lib/util/graphUtil'
 import { figuredVoicings } from '../../lib/voiceLeading'
 import type { RankedSuggestion } from '../../lib/voiceLeading'
@@ -148,10 +149,8 @@ const explain = (err: unknown, chord: string, key: Key): string => {
 }
 
 /** first positional, as a chord name; positionals arrive numberized sometimes */
-const firstPositional = (args: {
-  positionalNonCommands: (string | number)[]
-}): string | undefined => {
-  const [first] = args.positionalNonCommands
+const firstPositional = (args: Args): string | undefined => {
+  const [first] = scalarPositionals(args.positional)
   return first === undefined ? undefined : String(first)
 }
 
@@ -209,22 +208,13 @@ const formatSuggestion = (sug: ChordSuggestion): string => {
   return parts.join('  ')
 }
 
-const nextFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  detail?: boolean
-  mixture?: boolean
-  smooth?: boolean
-  prev?: string | string[]
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
+const nextFn = async ({ args }: Invocation) => {
   const chord = firstPositional(args)
   if (!chord) {
     return { formatted: { error: 'usage: chord next <chordName>' } }
   }
 
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) {
     return { formatted: { error: resolved.error } }
   }
@@ -232,12 +222,16 @@ const nextFn = async (args: {
 
   // --mixture and --smooth are only expressible through the detail call, so
   // either one implies --detail rather than being silently ignored.
-  const wantDetail = !!(args.detail || args.mixture || args.smooth)
+  const wantDetail = !!(args.options.detail || args.options.mixture || args.options.smooth)
 
+  // --prev is declared array: true so it still takes several chords. A bare
+  // --prev arrives as `true` under peprn 1.0 where 0.4 left it absent, hence
+  // the narrowing rather than an undefined check.
+  const prevOpt = legacyOptionValue(args.options.prev)
   const prev =
-    args.prev === undefined
+    typeof prevOpt !== 'string' && !Array.isArray(prevOpt)
       ? undefined
-      : (Array.isArray(args.prev) ? args.prev : [args.prev]).map(String)
+      : (Array.isArray(prevOpt) ? prevOpt : [prevOpt]).map(String)
 
   try {
     if (!wantDetail) {
@@ -252,7 +246,7 @@ const nextFn = async (args: {
     }
 
     let fromVoicing: string[] | undefined
-    if (args.smooth) {
+    if (args.options.smooth) {
       const derived = voicingFor(chord, key)
       if (!derived) {
         return {
@@ -266,7 +260,7 @@ const nextFn = async (args: {
 
     const suggestions = nextChordDetail(`${chord},3`, key.tonic, key.scale, {
       ...(prev ? { prev } : {}),
-      ...(args.mixture ? { include: ['mixture' as const] } : {}),
+      ...(args.options.mixture ? { include: ['mixture' as const] } : {}),
       ...(fromVoicing ? { rankBy: 'voiceLeading' as const, fromVoicing } : {}),
     })
 
@@ -282,28 +276,20 @@ const nextFn = async (args: {
   }
 }
 
-const sketchFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  length?: number
-  seed?: number
-  dotted?: number
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
+const sketchFn = async ({ args }: Invocation) => {
   const chord = firstPositional(args)
   if (!chord) {
     return { formatted: { error: 'usage: chord sketch <startChord>' } }
   }
 
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) {
     return { formatted: { error: resolved.error } }
   }
   const { key } = resolved
 
   const length =
-    typeof args.length === 'number' && args.length > 0 ? args.length : 8
+    typeof args.options.length === 'number' && args.options.length > 0 ? args.options.length : 8
 
   try {
     const names = randomProgression(
@@ -312,9 +298,9 @@ const sketchFn = async (args: {
       key.scale,
       length,
       {
-        ...(typeof args.seed === 'number' ? { seed: args.seed } : {}),
-        ...(typeof args.dotted === 'number'
-          ? { weights: { dotted: args.dotted } }
+        ...(typeof args.options.seed === 'number' ? { seed: args.options.seed } : {}),
+        ...(typeof args.options.dotted === 'number'
+          ? { weights: { dotted: args.options.dotted } }
           : {}),
       }
     )
@@ -328,7 +314,7 @@ const sketchFn = async (args: {
           ? { note: `walk ended after ${names.length} of ${length} chords` }
           : {}),
         progression: names.join(' '),
-        ...(typeof args.seed === 'number' ? { seed: args.seed } : {}),
+        ...(typeof args.options.seed === 'number' ? { seed: args.options.seed } : {}),
       },
     }
   } catch (err) {
@@ -336,18 +322,13 @@ const sketchFn = async (args: {
   }
 }
 
-const pivotsFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
+const pivotsFn = async ({ args }: Invocation) => {
   const chord = firstPositional(args)
   if (!chord) {
     return { formatted: { error: 'usage: chord pivots <chordName>' } }
   }
 
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) {
     return { formatted: { error: resolved.error } }
   }
@@ -381,13 +362,8 @@ const pivotsFn = async (args: {
   }
 }
 
-const mixtureFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+const mixtureFn = async ({ args }: Invocation) => {
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) {
     return { formatted: { error: resolved.error } }
   }
@@ -485,15 +461,7 @@ const asMeter = (v: unknown): MeterName | undefined => {
  * Everything the composed library call returns, minus the machine-readable
  * fields a terminal cannot use.
  */
-const cadenceFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  to?: string
-  bars?: number
-  meter?: string
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
+const cadenceFn = async ({ args }: Invocation) => {
   const chord = firstPositional(args)
   if (!chord) {
     return {
@@ -502,20 +470,20 @@ const cadenceFn = async (args: {
       },
     }
   }
-  const type = asCadenceType(args.to ?? 'PAC')
+  const type = asCadenceType(args.options.to ?? 'PAC')
   if (!type) {
     return {
       formatted: {
-        error: `--to must be one of ${CADENCE_TYPES.join(', ')} (got '${String(args.to)}')`,
+        error: `--to must be one of ${CADENCE_TYPES.join(', ')} (got '${String(args.options.to)}')`,
       },
     }
   }
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) return { formatted: { error: resolved.error } }
   const { key } = resolved
 
-  const bars = typeof args.bars === 'number' && args.bars > 0 ? args.bars : 4
-  const meter = asMeter(args.meter)
+  const bars = typeof args.options.bars === 'number' && args.options.bars > 0 ? args.options.bars : 4
+  const meter = asMeter(args.options.meter)
 
   try {
     const p = composeProgression(chord, type, bars, key.tonic, key.scale, {
@@ -535,17 +503,7 @@ const cadenceFn = async (args: {
  * them C major to D♭ major reports no pivot at all, since the two keys share no
  * diatonic chord.
  */
-const modulateFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  key?: string
-  to?: string
-  bars?: number
-  meter?: string
-  diatonic?: boolean
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
+const modulateFn = async ({ args }: Invocation) => {
   const chord = firstPositional(args)
   if (!chord) {
     return {
@@ -554,7 +512,7 @@ const modulateFn = async (args: {
       },
     }
   }
-  const target = typeof args.key === 'string' ? args.key.trim().split(/\s+/) : []
+  const target = typeof args.options.key === 'string' ? args.options.key.trim().split(/\s+/) : []
   const [toTonic, toScale] = target
   if (!toTonic || !toScale) {
     return {
@@ -563,18 +521,18 @@ const modulateFn = async (args: {
       },
     }
   }
-  const type = asCadenceType(args.to ?? 'PAC')
+  const type = asCadenceType(args.options.to ?? 'PAC')
   if (!type) {
     return {
       formatted: { error: `--to must be one of ${CADENCE_TYPES.join(', ')}` },
     }
   }
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) return { formatted: { error: resolved.error } }
   const { key } = resolved
 
-  const bars = typeof args.bars === 'number' && args.bars > 0 ? args.bars : 4
-  const meter = asMeter(args.meter)
+  const bars = typeof args.options.bars === 'number' && args.options.bars > 0 ? args.options.bars : 4
+  const meter = asMeter(args.options.meter)
 
   try {
     const p = composeModulation(
@@ -589,7 +547,7 @@ const modulateFn = async (args: {
         ...(meter ? { meter } : {}),
         // --diatonic drops the chromatic sources, for a composer who wants only
         // the smooth shared-chord hinges
-        ...(args.diatonic ? { extraPivots: [] } : {}),
+        ...(args.options.diatonic ? { extraPivots: [] } : {}),
       }
     )
     return { formatted: { from: chord, ...phraseOutput(p) } }
@@ -605,27 +563,19 @@ const modulateFn = async (args: {
  * library chose. `--figures` takes one figure per chord so an inversion can be
  * asked for; `--span` applies one of the library's own devices and its waivers.
  */
-const realizeFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  figures?: string
-  span?: string
-  meter?: string
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+const realizeFn = async ({ args }: Invocation) => {
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) return { formatted: { error: resolved.error } }
   const { key } = resolved
-  const meter = asMeter(args.meter)
+  const meter = asMeter(args.options.meter)
 
   // --span realizes one of the library's OWN devices, with its own waivers
-  if (typeof args.span === 'string') {
-    const span = spanById(args.span) ?? sequenceById(args.span)
+  if (typeof args.options.span === 'string') {
+    const span = spanById(args.options.span) ?? sequenceById(args.options.span)
     if (!span) {
       return {
         formatted: {
-          error: `no span or sequence called '${args.span}' — try: ${[
+          error: `no span or sequence called '${args.options.span}' — try: ${[
             ...spans.map((s) => s.id),
             ...sequences.map((s) => s.id),
           ].join(', ')}`,
@@ -638,7 +588,7 @@ const realizeFn = async (args: {
     return { formatted: { span: span.id, ...phraseOutput(p) } }
   }
 
-  const names = args.positionalNonCommands
+  const names = scalarPositionals(args.positional)
     .map((a) => String(a))
     .flatMap((a) => a.split(','))
     .map((a) => a.trim())
@@ -651,7 +601,7 @@ const realizeFn = async (args: {
     }
   }
 
-  const figures = (typeof args.figures === 'string' ? args.figures.split(',') : [])
+  const figures = (typeof args.options.figures === 'string' ? args.options.figures.split(',') : [])
     .map((f) => parseFigure(f.trim()))
     .map((f) => f ?? undefined)
 
@@ -699,13 +649,8 @@ const realizeFn = async (args: {
  * `detectCadences` refuses to overclaim, and its `reason` field says why a
  * label is only medium confidence — that reason is printed, not swallowed.
  */
-const analyzeFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
-  const names = args.positionalNonCommands
+const analyzeFn = async ({ args }: Invocation) => {
+  const names = scalarPositionals(args.positional)
     .map((a) => String(a))
     .flatMap((a) => a.split(','))
     .map((a) => a.trim())
@@ -713,7 +658,7 @@ const analyzeFn = async (args: {
   if (names.length === 0) {
     return { formatted: { error: 'usage: chord analyze <chord,chord,...>' } }
   }
-  const resolved = resolveKey(args.tonic, args.scale, args.phase)
+  const resolved = resolveKey(args.options.tonic, args.options.scale, args.options.phase)
   if ('error' in resolved) return { formatted: { error: resolved.error } }
   const { key } = resolved
 
@@ -757,18 +702,13 @@ const analyzeFn = async (args: {
  * an ARRAY whose single element is that object, which is why this one
  * subcommand's return shape differs from its siblings.
  */
-const progressionsFn = async (args: {
-  positionalNonCommands: (string | number)[]
-  tonic?: string
-  scale?: string
-  phase?: string
-}) => {
-  const [tonicArg, scaleArg] = args.positionalNonCommands.map((a) => String(a))
+const progressionsFn = async ({ args }: Invocation) => {
+  const [tonicArg, scaleArg] = scalarPositionals(args.positional).map((a) => String(a))
 
   const resolved = resolveKey(
-    tonicArg ?? args.tonic,
-    scaleArg ?? args.scale,
-    args.phase
+    tonicArg ?? args.options.tonic,
+    scaleArg ?? args.options.scale,
+    args.options.phase
   )
   if ('error' in resolved) {
     return { formatted: { error: resolved.error } }
@@ -791,7 +731,7 @@ const progressionsFn = async (args: {
   }
 }
 
-export default {
+const chord: Module = {
   help: {
     description:
       'Ask what can follow a chord: continuations, borrowed colour, pivots and sketches',
@@ -817,11 +757,13 @@ export default {
       'analyze C,F,Dm,G,C': 'Label the cadences in music you already wrote',
     },
   },
-  yargs: {
+  options: {
     detail: { alias: 'd', type: 'boolean' },
     mixture: { alias: 'm', type: 'boolean' },
     smooth: { alias: 's', type: 'boolean' },
-    prev: { alias: 'p', type: 'string' },
+    // array: 0.4 let --prev take every chord up to the next flag, and nextFn
+    // still expects several
+    prev: { alias: 'p', type: 'string', array: true },
     tonic: { alias: 't', type: 'string' },
     scale: { alias: 'k', type: 'string' },
     phase: { alias: 'f', type: 'string' },
@@ -861,4 +803,6 @@ export default {
     realize: { fn: realizeFn },
     analyze: { fn: analyzeFn },
   },
-} as Module
+}
+
+export default chord

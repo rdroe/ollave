@@ -1,7 +1,8 @@
 import { createApp } from 'peprn/node'
+import type { AppHandle, Invocation } from 'peprn'
 
 import { registerApp } from '../../lib/peprnApp'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { mem } from '../../core/mem'
 import { getTriadByRomanNumeral } from '../../lib/graphh'
@@ -9,11 +10,33 @@ import { getTriadByRomanNumeral } from '../../lib/graphh'
 import chord from './chord'
 
 // The command surface is exercised by calling each submodule's `fn` directly
-// with a fabricated ParsedCli-shaped object, the same way peprn would.
+// with a fabricated peprn 1.0 Invocation, the same way peprn would.
 
-type Args = Record<string, unknown> & {
-  positionalNonCommands: (string | number)[]
-}
+type CallArgs = { positional?: unknown[]; options?: Record<string, unknown> }
+
+let app: AppHandle
+
+beforeAll(async () => {
+  app = await createApp({ id: 'chord-test', modules: { chord } })
+})
+
+const invocation = (
+  path: string[],
+  { positional = [], options = {} }: CallArgs = {}
+): Invocation => ({
+  args: {
+    commands: path,
+    modulePath: path,
+    wildcards: [],
+    positional,
+    options,
+    raw: path.join(' '),
+  },
+  children: {},
+  path,
+  depth: 0,
+  app,
+})
 
 const sub = (name: string) => {
   const mod = chord.submodules?.[name]
@@ -21,16 +44,13 @@ const sub = (name: string) => {
   return mod.fn
 }
 
-const call = async (name: string, args: Partial<Args> = {}) =>
-  (await sub(name)(
-    { positionalNonCommands: [], ...args } as never,
-    undefined,
-    undefined,
-    undefined
-  )) as { formatted: Record<string, unknown> | unknown[] }
+const call = async (name: string, args: CallArgs = {}) =>
+  (await sub(name)(invocation(['chord', name], args))) as {
+    formatted: Record<string, unknown> | unknown[]
+  }
 
 /** the `formatted` object, narrowed for assertion */
-const fmt = async (name: string, args: Partial<Args> = {}) => {
+const fmt = async (name: string, args: CallArgs = {}) => {
   const res = await call(name, args)
   return res.formatted as Record<string, unknown>
 }
@@ -57,9 +77,11 @@ beforeEach(() => {
 describe('chord next', () => {
   it('lists names for a chord in the key', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['Am'],
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Am'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(f.key).toBe('A minor')
     expect(f.next).toEqual([
@@ -77,10 +99,12 @@ describe('chord next', () => {
 
   it('--detail adds roman, strength and notes', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['Am'],
-      tonic: 'A',
-      scale: 'minor',
-      detail: true,
+      positional: ['Am'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+        detail: true,
+      },
     })
     const lines = f.next as string[]
     expect(lines[0]).toBe('Am  Im  strong  A3 C4 E4')
@@ -90,17 +114,21 @@ describe('chord next', () => {
     // E in A minor has one strong edge (Am); the dotted ones are the Picardy
     // third and the two sevenths — the names-only call still shows just Am
     const names = await fmt('next', {
-      positionalNonCommands: ['E'],
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['E'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(names.next).toEqual(['Am'])
 
     const detail = await fmt('next', {
-      positionalNonCommands: ['E'],
-      tonic: 'A',
-      scale: 'minor',
-      detail: true,
+      positional: ['E'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+        detail: true,
+      },
     })
     // Stage M-A: the inversions join the dotted layer. Each figured line shows
     // the chord voiced with the FIGURED bass and names that bass, so the notes
@@ -121,10 +149,12 @@ describe('chord next', () => {
 
   it('--mixture implies detail and appends borrowed chords', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['C'],
-      tonic: 'C',
-      scale: 'major',
-      mixture: true,
+      positional: ['C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+        mixture: true,
+      },
     })
     const lines = f.next as string[]
     expect(lines.some((l) => l.startsWith('Fm  iv  mixture'))).toBe(true)
@@ -132,10 +162,12 @@ describe('chord next', () => {
 
   it('--smooth derives fromVoicing from the chord and ranks by distance', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['C'],
-      tonic: 'C',
-      scale: 'major',
-      smooth: true,
+      positional: ['C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+        smooth: true,
+      },
     })
     // the voicing was derived, not supplied
     expect(f.from).toBe('C (C3 E3 G3)')
@@ -151,11 +183,14 @@ describe('chord next', () => {
 
   it('--prev annotates context matches and sorts them first', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['Bdim'],
-      tonic: 'A',
-      scale: 'minor',
-      detail: true,
-      prev: 'Am',
+      positional: ['Bdim'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+        detail: true,
+        // array: true, so peprn 1.0 always delivers --prev as an array
+        prev: ['Am'],
+      },
     })
     const lines = f.next as string[]
     expect(lines[0]).toContain('context')
@@ -164,9 +199,11 @@ describe('chord next', () => {
 
   it('reports a chord that is not in the key map without throwing', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['Cmaj7'],
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Cmaj7'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(f.error).toBe(
       "Cmaj7 is not part of the A minor chord map — try 'chord progressions A minor' to see which chords are"
@@ -175,17 +212,21 @@ describe('chord next', () => {
 
   it('reports a string that is not a chord at all', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['Fun'],
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Fun'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(f.error).toBe("'Fun' is not a chord name")
   })
 
   it('requires --tonic and --scale together', async () => {
     const f = await fmt('next', {
-      positionalNonCommands: ['Am'],
-      tonic: 'A',
+      positional: ['Am'],
+      options: {
+        tonic: 'A',
+      },
     })
     expect(f.error).toContain('must be given together')
   })
@@ -195,7 +236,7 @@ describe('key resolution', () => {
   it('falls back to the most recent phase scale', async () => {
     addPhase('alpha', 'C', 'major')
     addPhase('omega', 'A', 'minor')
-    const f = await fmt('next', { positionalNonCommands: ['Am'] })
+    const f = await fmt('next', { positional: ['Am'] })
     expect(f.key).toBe('A minor')
   })
 
@@ -203,35 +244,39 @@ describe('key resolution', () => {
     addPhase('alpha', 'C', 'major')
     addPhase('omega', 'A', 'minor')
     const f = await fmt('next', {
-      positionalNonCommands: ['C'],
-      phase: 'alpha',
+      positional: ['C'],
+      options: {
+        phase: 'alpha',
+      },
     })
     expect(f.key).toBe('C major')
   })
 
   it('does not mutate the phase it reads the key from', async () => {
     addPhase('alpha', 'C', 'major')
-    await fmt('next', { positionalNonCommands: ['C'] })
+    await fmt('next', { positional: ['C'] })
     expect(mem().phases.alpha.scaleTonic).toBe('C')
     expect(mem().phases.alpha.scaleName).toBe('major')
   })
 
   it('explains when no phase exists', async () => {
-    const f = await fmt('next', { positionalNonCommands: ['Am'] })
+    const f = await fmt('next', { positional: ['Am'] })
     expect(f.error).toContain('no key to work in')
   })
 
   it('explains when the phase has no scale set', async () => {
     addPhase('alpha', null, null)
-    const f = await fmt('next', { positionalNonCommands: ['Am'] })
+    const f = await fmt('next', { positional: ['Am'] })
     expect(f.error).toContain("phase 'alpha' has no scale set")
   })
 
   it('explains when a named phase does not exist', async () => {
     addPhase('alpha', 'C', 'major')
     const f = await fmt('next', {
-      positionalNonCommands: ['C'],
-      phase: 'nope',
+      positional: ['C'],
+      options: {
+        phase: 'nope',
+      },
     })
     expect(f.error).toContain("phase 'nope' not found")
     expect(f.error).toContain('alpha')
@@ -241,11 +286,13 @@ describe('key resolution', () => {
 describe('chord sketch', () => {
   it('is deterministic for a given seed', async () => {
     const args = {
-      positionalNonCommands: ['C'],
-      tonic: 'C',
-      scale: 'major',
-      seed: 42,
-      length: 8,
+      positional: ['C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+        seed: 42,
+        length: 8,
+      },
     }
     const a = await fmt('sketch', args)
     const b = await fmt('sketch', args)
@@ -266,31 +313,37 @@ describe('chord sketch', () => {
     // its own). Seed 1 completes, so the assertion measures the default rather
     // than the dead-end policy, which randomProgression.test.ts covers.
     const f = await fmt('sketch', {
-      positionalNonCommands: ['Am'],
-      tonic: 'A',
-      scale: 'minor',
-      seed: 1,
+      positional: ['Am'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+        seed: 1,
+      },
     })
     expect((f.progression as string).split(' ')).toHaveLength(8)
   })
 
   it('honours --length and --dotted', async () => {
     const f = await fmt('sketch', {
-      positionalNonCommands: ['C'],
-      tonic: 'C',
-      scale: 'major',
-      seed: 7,
-      length: 4,
-      dotted: 10,
+      positional: ['C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+        seed: 7,
+        length: 4,
+        dotted: 10,
+      },
     })
     expect((f.progression as string).split(' ')).toHaveLength(4)
   })
 
   it('reports a start chord outside the key map', async () => {
     const f = await fmt('sketch', {
-      positionalNonCommands: ['Cmaj7'],
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Cmaj7'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(f.error).toContain('not part of the A minor chord map')
   })
@@ -299,9 +352,11 @@ describe('chord sketch', () => {
 describe('chord pivots', () => {
   it('lists target key, role and follow count', async () => {
     const f = await fmt('pivots', {
-      positionalNonCommands: ['Am'],
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Am'],
+      options: {
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     // continuation counts include the dotted seventh edges added when the
     // sevenths became chart nodes, and (Stage M-B) the three dotted
@@ -326,7 +381,7 @@ describe('chord pivots', () => {
 
 describe('chord mixture', () => {
   it('lists borrowed chords for the key', async () => {
-    const f = await fmt('mixture', { tonic: 'C', scale: 'major' })
+    const f = await fmt('mixture', { options: { tonic: 'C', scale: 'major' } })
     expect(f.mixture).toEqual([
       'iv=Fm  F3 Ab3 C4',
       'ii°=Ddim  D3 F3 Ab3',
@@ -347,7 +402,7 @@ describe('chord mixture', () => {
 describe('chord progressions', () => {
   it('returns formatted[0] as a roman/chordName map', async () => {
     const res = await call('progressions', {
-      positionalNonCommands: ['A', 'minor'],
+      positional: ['A', 'minor'],
     })
     const entries = (res.formatted as unknown[])[0] as {
       [idx: string]: { roman: string; chordName: string }
@@ -368,7 +423,7 @@ describe('chord progressions', () => {
     // peprn 1.0 returns the handle instead of stashing it in a singleton, so
     // it has to be registered before `fakeCli` can reach it — the same wiring
     // myapp.ts does.
-    registerApp(await createApp({ id: 'cli', modules: { chord } } as never))
+    registerApp(await createApp({ id: 'cli', modules: { chord } }))
 
     expect(await getTriadByRomanNumeral('A', 'minor', 'Im')).toBe('Am')
     expect(await getTriadByRomanNumeral('A', 'minor', 'V')).toBe('E')
@@ -381,21 +436,30 @@ describe('chord progressions', () => {
     // peprn 1.0 returns the handle instead of stashing it in a singleton, so
     // it has to be registered before `fakeCli` can reach it — the same wiring
     // myapp.ts does.
-    registerApp(await createApp({ id: 'cli', modules: { chord } } as never))
+    registerApp(await createApp({ id: 'cli', modules: { chord } }))
     await expect(
       getTriadByRomanNumeral('A', 'minor', 'bIX')
     ).rejects.toThrow('Could not find triad for roman numeral bIX')
+  })
+
+  it('getTriadByRomanNumeral rejects a progressions error result', async () => {
+    // progressionsFn reports a bad key as a value, { formatted: { error } }.
+    // 0.4 rejected here too (a TypeError on [0]); only the rejection is
+    // inherited, not the error's wording.
+    registerApp(await createApp({ id: 'cli', modules: { chord } }))
+    const res = await call('progressions', { positional: ['A', 'nonsense'] })
+    expect(res.formatted).toHaveProperty('error')
+    await expect(
+      getTriadByRomanNumeral('A', 'nonsense', 'I')
+    ).rejects.toThrow()
   })
 })
 
 describe('chord (bare)', () => {
   it('returns usage text', async () => {
-    const res = (await chord.fn?.(
-      { positionalNonCommands: [] } as never,
-      undefined,
-      undefined,
-      undefined
-    )) as { formatted: Record<string, unknown> }
+    const res = (await chord.fn?.(invocation(['chord']))) as {
+      formatted: Record<string, unknown>
+    }
     expect(res.formatted.usage).toContain('chord next')
   })
 })
@@ -407,11 +471,13 @@ describe('chord (bare)', () => {
 describe('chord cadence', () => {
   it('writes a four-bar phrase to a cadence, in four voices and in the bar', async () => {
     const f = await fmt('cadence', {
-      positionalNonCommands: ['C'],
-      to: 'PAC',
-      bars: 4,
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C'],
+      options: {
+        to: 'PAC',
+        bars: 4,
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.key).toBe('C major')
     expect(f.cadence).toBe('perfect authentic cadence')
@@ -430,11 +496,13 @@ describe('chord cadence', () => {
     // routable only because of C2, and the '6' is the device — the bass falls a
     // semitone from b6 to 5
     const f = await fmt('cadence', {
-      positionalNonCommands: ['Am'],
-      to: 'phrygian-half',
-      bars: 3,
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Am'],
+      options: {
+        to: 'phrygian-half',
+        bars: 3,
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(f.summary).toBe('Im - IVm6 - V')
     expect((f.bars as string[])[1]).toBe(
@@ -444,10 +512,12 @@ describe('chord cadence', () => {
 
   it('names the cadence types it accepts rather than failing silently', async () => {
     const f = await fmt('cadence', {
-      positionalNonCommands: ['C'],
-      to: 'bogus',
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C'],
+      options: {
+        to: 'bogus',
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.error).toContain('--to must be one of')
     expect(f.error).toContain('PAC')
@@ -455,10 +525,12 @@ describe('chord cadence', () => {
 
   it('reports an impossible request rather than throwing', async () => {
     const f = await fmt('cadence', {
-      positionalNonCommands: ['C'],
-      to: 'phrygian-half',
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C'],
+      options: {
+        to: 'phrygian-half',
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.incomplete).toContain('does not exist in major')
     expect(f.bars).toBeUndefined()
@@ -468,12 +540,14 @@ describe('chord cadence', () => {
 describe('chord modulate', () => {
   it('names the pivot in BOTH keys — the point of the feature', async () => {
     const f = await fmt('modulate', {
-      positionalNonCommands: ['Am'],
-      key: 'C major',
-      to: 'PAC',
-      bars: 4,
-      tonic: 'A',
-      scale: 'minor',
+      positional: ['Am'],
+      options: {
+        key: 'C major',
+        to: 'PAC',
+        bars: 4,
+        tonic: 'A',
+        scale: 'minor',
+      },
     })
     expect(f.key).toBe('A minor -> C major')
     expect(f.summary).toBe('Im - IVm=IIm - V - I')
@@ -485,11 +559,13 @@ describe('chord modulate', () => {
     // C major and Db major share no diatonic chord; without C1's sources this
     // is `no-pivot-available`. Chromatic sources are on by default here.
     const f = await fmt('modulate', {
-      positionalNonCommands: ['C'],
-      key: 'Db major',
-      bars: 4,
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C'],
+      options: {
+        key: 'Db major',
+        bars: 4,
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.summary).toBe('I - IIm - Ger6=V7 - I')
     // the two spellings, which is what an enharmonic pivot IS
@@ -499,12 +575,14 @@ describe('chord modulate', () => {
 
   it('--diatonic drops the chromatic sources', async () => {
     const f = await fmt('modulate', {
-      positionalNonCommands: ['C'],
-      key: 'Db major',
-      bars: 4,
-      diatonic: true,
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C'],
+      options: {
+        key: 'Db major',
+        bars: 4,
+        diatonic: true,
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     // and then the modulation is honestly unavailable
     expect(f.incomplete).toContain('no pivot')
@@ -513,9 +591,11 @@ describe('chord modulate', () => {
 
   it('explains the --key format rather than guessing', async () => {
     const f = await fmt('modulate', {
-      positionalNonCommands: ['C'],
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.error).toContain('--key must name the target key')
   })
@@ -524,9 +604,11 @@ describe('chord modulate', () => {
 describe('chord realize', () => {
   it('writes four voices for chords the composer already has', async () => {
     const f = await fmt('realize', {
-      positionalNonCommands: ['C,F,G,C'],
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C,F,G,C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.bars).toEqual([
       'C      53  C3 C4 E4 G4          b0+0 downbeat',
@@ -539,9 +621,11 @@ describe('chord realize', () => {
 
   it("realizes one of the library's own spans, with its own waivers", async () => {
     const f = await fmt('realize', {
-      span: 'fauxbourdon',
-      tonic: 'C',
-      scale: 'major',
+      options: {
+        span: 'fauxbourdon',
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.span).toBe('fauxbourdon')
     expect(f.summary).toBe('I6 - VIIdim6 - VIm6 - V6')
@@ -551,7 +635,7 @@ describe('chord realize', () => {
   })
 
   it('lists the spans it knows when given one it does not', async () => {
-    const f = await fmt('realize', { span: 'nope', tonic: 'C', scale: 'major' })
+    const f = await fmt('realize', { options: { span: 'nope', tonic: 'C', scale: 'major' } })
     expect(f.error).toContain('fauxbourdon')
     expect(f.error).toContain('descending-fifths')
   })
@@ -560,9 +644,11 @@ describe('chord realize', () => {
 describe('chord analyze', () => {
   it('labels the cadences in music the composer already wrote', async () => {
     const f = await fmt('analyze', {
-      positionalNonCommands: ['C,F,Dm,G,Am,F,G,C'],
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C,F,Dm,G,Am,F,G,C'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.progression).toBe('C F Dm G Am F G C')
     const lines = f.cadences as string[]
@@ -576,9 +662,11 @@ describe('chord analyze', () => {
 
   it('says so when nothing closes', async () => {
     const f = await fmt('analyze', {
-      positionalNonCommands: ['C,Em'],
-      tonic: 'C',
-      scale: 'major',
+      positional: ['C,Em'],
+      options: {
+        tonic: 'C',
+        scale: 'major',
+      },
     })
     expect(f.cadences).toContain('no cadence found')
   })
