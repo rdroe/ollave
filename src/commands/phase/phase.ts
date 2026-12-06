@@ -5,6 +5,11 @@ import { mem } from '../../core/mem'
 import { setLatestMap } from '../../core/observables'
 import { allScales, DEFAULT_VELOCITY } from '../../lib'
 import { isNum, isString } from '../../lib/helpers'
+import {
+  legacyLiteral,
+  legacyOptionValue,
+  scalarPositionals,
+} from '../../lib/util/cliArgs'
 import { mapSongToMidiTicks } from '../../lib/mapSongToTicks'
 import {
   copyBarNotesToEndOfPhase,
@@ -75,9 +80,9 @@ const module: Module = {
   },
   submodules: {
     $: {
-      fn: async (args) => {
-        const [phaseName] = args['$']
-        const [barCnt] = args.positionalNonCommands
+      fn: async ({ args }) => {
+        const [phaseName] = args.wildcards
+        const [barCnt] = args.positional
         // find this phase id, then the track id.
         const alreadyExists = phaseExists(phaseName)
         const trackId = alreadyExists ? mem().tracks?.[0]?.id : undefined
@@ -89,10 +94,17 @@ const module: Module = {
       },
       submodules: {
         follows: {
-          fn: async (args, familialCalls) => {
-            const off = args?.off
-            const phaseName1 = await familialCalls['phase $']
-            const objects = args.positionalNonCommands
+          // 0.4 let any option swallow every token up to the next flag; array
+          // keeps `--off x y` from leaking `y` into the objects.
+          options: {
+            off: { array: true },
+          },
+          fn: async ({ args }) => {
+            const off = legacyLiteral(legacyOptionValue(args.options.off))
+            // peprn 1.0 cannot hand a child its parent's result. 'phase $'
+            // returned its wildcard, the phase name, for these lines.
+            const [phaseName1] = args.wildcards
+            const objects = scalarPositionals(args.positional).map(String)
             if (off) {
               return phaseUnfollows(phaseName1, objects)
             }
@@ -100,16 +112,19 @@ const module: Module = {
           },
         },
         unfollows: {
-          fn: async (args, familialCalls) => {
-            const phaseName1 = await familialCalls['phase $']
-            const objects = args.positionalNonCommands
+          fn: async ({ args }) => {
+            // See follows: the parent's result was its wildcard.
+            const [phaseName1] = args.wildcards
+            const objects = scalarPositionals(args.positional).map(String)
             return phaseUnfollows(phaseName1, objects)
           },
         },
         scale: {
-          fn: async ({ $: $, positionalNonCommands }) => {
-            const [userTonic = '', userScale = ''] = positionalNonCommands
-            const [phaseName1] = $
+          fn: async ({ args }) => {
+            const [userTonic = '', userScale = ''] = scalarPositionals(
+              args.positional
+            ).map(String)
+            const [phaseName1] = args.wildcards
 
             mem().phases[phaseName1].scaleName = userScale
             mem().phases[phaseName1].scaleTonic = userTonic
@@ -119,8 +134,8 @@ const module: Module = {
           },
         },
         velocityPirate: {
-          fn: async ({ $: $ }) => {
-            const [phaseName1] = $
+          fn: async ({ args }) => {
+            const [phaseName1] = args.wildcards
 
             Object.keys(mem().notesByBar).forEach((barId) => {
               if (!barId.includes(phaseName1)) {
@@ -140,22 +155,23 @@ const module: Module = {
       },
     },
     copyBarNotes: {
-      fn: async ({ positionalNonCommands }) => {
+      fn: async ({ args }) => {
         const [barId1, barId2] = z
           .array(z.string())
-          .parse(positionalNonCommands)
+          .parse(args.positional)
         copyBarNotesWithNoteIdsAndGroupIds(barId1, barId2)
       },
     },
     duplicateBars: {
-      yargs: {
+      options: {
         barIds: {
           array: true,
           type: 'string',
           alias: 'b',
         },
       },
-      fn: async ({ barIds: barIdsRaw }) => {
+      fn: async ({ args }) => {
+        const barIdsRaw = args.options.barIds
         const { barIds } = z
           .object({
             barIds: z.array(z.string()),
@@ -167,10 +183,15 @@ const module: Module = {
       },
     },
     scaleChords: {
-      fn: async ({ positionalNonCommands }) => {
+      fn: async ({ args }) => {
 
-        const [scaleTonic, scaleName] = positionalNonCommands
-        return getPhaseChordNames(scaleTonic, scaleName, 'all')
+        const [scaleTonic, scaleName] = scalarPositionals(args.positional)
+        // 0.4 passed a missing or numeric scale name through, and
+        // getPhaseChordNames threw on its toLowerCase.
+        if (!isString(scaleName)) {
+          throw new Error('scaleChords needs a scale name, e.g. C major')
+        }
+        return getPhaseChordNames(String(scaleTonic), scaleName, 'all')
 
       },
     },
