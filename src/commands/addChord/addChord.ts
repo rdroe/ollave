@@ -8,36 +8,40 @@ import {
 } from '../../lib/addChord'
 import { isStringArray, isChordCsvArg } from '../../lib/util/barsUtil'
 import { peprnIsNum } from '../../lib/util/common'
+import { legacyLiteral, legacyOptionValue } from '../../lib/util/cliArgs'
 import { phaseCount, phaseExists } from '../../lib/util/phaseUtil'
 
 const isChordPlacement = (arp: unknown): arp is 0 | 1 | 2 | 3 => {
   return typeof arp === 'number' && [0, 1, 2, 3].includes(arp)
 }
-export default {
+const addChordModule: Module = {
   help: {
     description: 'Add a chord to a phase and bar',
     examples: {
       'Cm,3 --arp 0th half,eigth half,quarter --barName aphrodite:0 --tags x=1 y=2 z=3,4': `Add a Cm chord at 0 arpeggiated so that the first note is played at 0, the second at 1/2, the third at a halfplus an eigth, and with the added tags`,
     },
   },
-  yargs: {
+  options: {
     tags: {
       type: 'string',
       alias: 't',
-      default: [],
+      array: true,
+    },
+    arp: {
       array: true,
     },
   },
-  fn: async ({
-    positionalNonCommands,
-    arp = DEFAULT_ARP,
-    barName = 'default:1',
-    tags = [],
-    scaleTonic,
-    scaleName,
-    addSlider = false,
-  }) => {
-    const [chordName] = positionalNonCommands
+  fn: async ({ args }) => {
+    const {
+      barName = 'default:1',
+      tags = [],
+      scaleTonic,
+      scaleName,
+      addSlider = false,
+    } = args.options
+    const arpOption = legacyOptionValue(args.options.arp)
+    const arp = arpOption === undefined ? DEFAULT_ARP : arpOption
+    const [chordName] = args.positional
     if (typeof chordName !== 'string' || !isChordCsvArg(chordName)) {
       throw new Error(
         'Chord must be a valid chord name with comma-separated octave'
@@ -93,9 +97,11 @@ export default {
       tags,
       z.string().or(z.undefined()).parse(scaleTonic),
       z.string().or(z.undefined()).parse(scaleName),
-      z.boolean().or(z.undefined()).parse(addSlider) ?? false
+      z.boolean().or(z.undefined()).parse(legacyLiteral(addSlider)) ?? false
     )
 
     return retVar
   },
-} as Module
+}
+
+export default addChordModule
