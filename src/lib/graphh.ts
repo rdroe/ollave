@@ -1,5 +1,6 @@
 import fakeCli from './peprnApp'
 import { Chord, Note, Mode, Scale, Collection } from 'tonal'
+import { z } from 'zod'
 
 import { bassOf, edgeChord, edgeFigure, figuredRoman } from './figuredBass'
 import { minor } from './graphData/minor'
@@ -547,19 +548,24 @@ export const romanChordNameToReal = (
   return romanChordNameToReal_(scaleTonic, scaleName, romanName)
 }
 
+// What `chord progressions` returns, as far as getTriadByRomanNumeral reads it.
+const progressionsResultSchema = z.object({
+  formatted: z.array(
+    z.record(z.string(), z.object({ roman: z.string(), chordName: z.string() }))
+  ),
+})
+
 export const getTriadByRomanNumeral = async (
   scaleTonic: string,
   scaleName: string,
   romanNum: string
 ) => {
-  const prog = (
+  const prog = progressionsResultSchema.parse(
     await fakeCli(
       `chord progressions ${scaleTonic} ${scaleName.toLocaleLowerCase()}`
     )
   ).formatted[0]
-  const progEntries = Object.entries(
-    prog as { [idx: string]: { roman: string; chordName: string } }
-  )
+  const progEntries = Object.entries(prog)
   const found = progEntries.find(([, progElem]) => {
     return progElem.roman === romanNum
   })

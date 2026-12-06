@@ -11,18 +11,17 @@
  * callers must `registerApp` the handle they get back, or `fakeCli` has
  * nothing to run against.
  *
- * KNOWN GAPS, deliberately not papered over — these are for the semantic pass:
+ * What 0.4's `fakeCli` did, and this one keeps:
  *
- *  - Old `fakeCli` resolved to the command's return value. `TaskReport.result`
- *    is the nearest thing, but it is typed `Record<string, unknown> | null`,
- *    where callers like `graphh.getTriadByRomanNumeral` expect `{ formatted }`.
- *    Shape is preserved at runtime; the typing is looser than it was.
- *  - Only the FIRST task is returned. Every current call site submits one line,
- *    so this is faithful today and wrong the moment one submits two.
- *  - `song.ts` carries comments about the old evaluator not being re-entrant
- *    ("fakeCli from inside a running command"). 1.0's scheduler is `as`/`@`
- *    based and genuinely concurrent, so those workarounds are either obsolete
- *    or newly wrong. They have NOT been re-examined here.
+ *  - It resolved to the CHILDMOST module's own return value (undefined when
+ *    that module has no fn), not 1.0's composite of every module in the chain.
+ *  - It never wrote to history, so every run here is `internal`. dataHandler,
+ *    userEffects and `catch` still run for internal runs, as before.
+ *  - A running command may call it: 1.0's `app.run` takes no lock, so a nested
+ *    run completes inside the outer fn (`song init` relies on this).
+ *
+ * It runs exactly one command line. Several lines, or none, throw, rather
+ * than quietly returning one line's result.
  */
 
 import type { AppHandle } from 'peprn'
@@ -44,24 +43,31 @@ export const getApp = (appId: string = DEFAULT_APP_ID): AppHandle | null =>
  *
  * Throws when the task errored — the old evaluator surfaced failures to the
  * caller, and swallowing them here would turn a broken command into a silent
- * `null` three frames away from the cause.
+ * `null` three frames away from the cause. An unknown command is an error
+ * task in 1.0, so it throws too; 0.4 resolved to undefined.
  */
 export const fakeCli = async (
   rawInput: string,
-  appId: string = DEFAULT_APP_ID,
-  isInternal = false
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): Promise<any> => {
+  appId: string = DEFAULT_APP_ID
+): Promise<unknown> => {
   const app = getApp(appId)
   if (!app) {
     throw new Error(
       `no peprn app registered as "${appId}" — createApp's handle must be passed to registerApp before commands can be run internally`
     )
   }
-  const report = await app.run(rawInput, { internal: isInternal })
+  const report = await app.run(rawInput, { internal: true })
+  if (report.tasks.length !== 1) {
+    throw new Error(
+      `fakeCli runs exactly one command line; "${rawInput}" gave ${report.tasks.length} tasks`
+    )
+  }
   const [task] = report.tasks
-  if (task?.status === 'error' && task.error) throw task.error
-  return task?.result ?? null
+  if (task.error) throw task.error
+  // 0.4 resolved to the childmost module's own value. 1.0's result is keyed
+  // by the command path as typed, so that module's key is the whole path.
+  if (task.args === null) return undefined
+  return task.result?.[task.args.commands.join(' ')]
 }
 
 export default fakeCli
