@@ -158,7 +158,11 @@ export async function initLoadedSong() {
   mem().adjustedCursor = 0
 }
 
-export async function initNewSong() {
+/**
+ * Create an empty song row and make it the song in memory, with no track yet.
+ * `initNewSong` and the `song init` command both start here.
+ */
+export async function createEmptySong() {
   const songNames = mem().songNames
   // songNames is filled by an async import in songUtil, so on a cold load it is
   // still empty here, and shifting it leaves name undefined so the
@@ -204,12 +208,17 @@ export async function initNewSong() {
   mem().tracks = []
   mem().phases = {}
   mem().notesByBar = {}
+  return createdId
+}
+
+export async function initNewSong() {
+  const createdId = await createEmptySong()
   await initNewTrack()
   return createdId
 }
 
 // set up a brand new track.
-async function initNewTrack() {
+export async function initNewTrack() {
   const trackRecord: Omit<TrackRecord, 'id'> = {
     'phase-ids': [],
     'phase-names': [],

@@ -21,13 +21,13 @@ import {
   clickFileInput,
   downloadJson,
   duplicateCurrentSong,
+  createEmptySong,
   initLoadedSong,
   initNewSong,
+  initNewTrack,
   loadAndInitSongAndTracks,
 } from '../../lib/fetch'
 import { mapSongToMidiTicks, midiAtBar } from '../../lib/mapSongToTicks'
-import { songRecordSchema } from '../../lib/schemas'
-const { userTables } = browser
 import { SongRecord, TrackRecord } from '../../lib/types'
 import { getLastChordLayerName } from '../../lib/util/barsUtil'
 import { updateBarDelays } from '../../lib/util/notesUtil'
@@ -44,7 +44,6 @@ import { exportBarTemplatesForSong } from '../../lib/barTemplates/fetch'
 import { exportSongAndTracks } from '../../lib/util/schemaUtil'
 
 export { init } from '../../lib/util/songUtil'
-const { songNames } = mem()
 
 // Re-export types for backward compatibility
 export type { SongRecord, TrackRecord }
@@ -201,31 +200,10 @@ const song: Module = {
     init: {
       fn: async () => {
         songInvocation.getState().setReady(false)
-        // same fallback initNewSong uses when the names list is empty
-        const shiftedOff = songNames.shift() ?? `song-${Date.now()}`
-
-        const data: Omit<SongRecord, 'id'> = {
-          name: shiftedOff,
-          tempo: 120,
-          'track-ids': [],
-        }
-        const createdId = await browser.userTables.add('song', {
-          data,
-        })
-        const refetched = await (
-          await browser.userTables.where('song', { id: createdId })
-        ).first()
-        if (!refetched) {
-          throw new Error(`created song ${createdId} not found`)
-        }
-
-        const parsedSong = songRecordSchema.parse(refetched.data)
-
-        mem().song = {
-          ...parsedSong,
-          'track-ids': parsedSong['track-ids'] as [number, number][],
-        }
-
+        // The same record `song new` starts from. This used to build the row
+        // itself and left `id` out of its data, so songRecordSchema rejected
+        // it before the track command below was ever reached.
+        await createEmptySong()
         await fakeCli(`song track init`, 'cli')
         const initializedSong = mem().song
         if (initializedSong) afterLoadSong(initializedSong)
@@ -240,49 +218,15 @@ const song: Module = {
       submodules: {
         init: {
           fn: async () => {
-            const trackRecord: Omit<TrackRecord, 'id'> = {
-              'phase-ids': [],
-              'phase-names': [],
-              notesByBar: {},
-            }
             const memSong = mem().song
             if (!memSong) {
               throw new Error('cannot init a track without a song in memory')
             }
-            const trackId = await browser.userTables.add('track', {
-              data: trackRecord,
-            })
-            await browser.userTables.update(
-              'song',
-              {
-                id: memSong.id,
-                data: {
-                  'song-tracks': [[trackId, 0]],
-                },
-              },
-              {}
-            )
-
-            const coll = await userTables.where('song', { id: memSong.id })
-            const fetched = await coll.first()
-            if (!fetched) {
-              throw new Error(`song ${memSong.id} not found while creating track`)
-            }
-            const { 'song-tracks': songTracks } = fetched.data
-
-            if (songTracks) {
-              mem().tracks = [
-                {
-                  id: songTracks[0][0],
-                  'phase-ids': [],
-                  'phase-names': [],
-                  notesByBar: {},
-                },
-              ]
-              afterLoadSong(memSong)
-            } else {
-              console.error('no tracks for song', memSong.id)
-            }
+            // Appends to the song's `track-ids`. The old body wrote a
+            // `song-tracks` key that nothing else reads and replaced the
+            // tracks in memory with the single new one.
+            await initNewTrack()
+            afterLoadSong(memSong)
           },
         },
       },
