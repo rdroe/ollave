@@ -79,13 +79,36 @@ re-exported from `ollave/lib/util` (or `util` on `ollave/lib`).
 
 - No runtime import cycles remain (29 before). Modules inside the package
   import concrete modules rather than the barrels.
-- `ollave/lib/schemas`, `lib/trackResolve`, `lib/mapSongToTicks`,
-  `lib/util/graphUtil`, `lib/cadence` and `lib/util/constantsUtil` no longer
-  touch `window` at import time: they load from source under vite-node, or
-  through a bundler, without browser globals. `core/mem`, `constantsUtil` and `mapSongToTicks` set their
-  `window` globals only when `window` exists; in test mode `makeNoteByBar`
+- No ollave module needs a browser to be imported any more. The state the app
+  and the console read on `window` (`mem__`, `realtimeTickRef`, `expTick`,
+  `setLatestMap`, `compilationSubject` and the rest) is published through
+  `core/globalHost`: `window` itself in a browser, a private object where
+  there is none. `lib/music` builds its piano only where the Web Audio API
+  exists, `lib/audioHost` no longer assumes a `window`, and the tick engine's
+  interval no longer keeps a node process alive. In test mode `makeNoteByBar`
   loads `ui/note/startEnd` lazily.
+- 23 of the 45 exported subpaths load from source under vite-node, or through
+  a bundler, with no browser globals; `src/lib/importHygiene.subpaths.test.ts`
+  checks every exports entry. The other 22 stop inside `user-tables` 0.0.20,
+  which reads `window` at module scope, and nowhere in ollave.
 - Importing `ollave/core` alone no longer evaluates the `ollave/lib` barrel.
+- `lib/fetch` starts the song-name word list itself, through
+  `lib/util/songNamesUtil`. It used to get it only because the lib barrel
+  pulled in `songUtil`.
+
+### Fixed
+
+- `song init` threw before it reached its nested `song track init`: it stored
+  a song row without `id` in its data and then failed reading it back. It now
+  starts from the record `song new` uses.
+- `song track init` wrote a `song-tracks` key that nothing reads and replaced
+  the tracks in memory with the one it had just made. It now appends to the
+  song's `track-ids` and keeps the existing tracks.
+
+### Development
+
+- `yarn typecheck` checks the test files too (`tsconfig.test.json`); the 25
+  type errors they had are fixed. `vite-node` is a declared devDependency.
 
 ## 0.9.5
 

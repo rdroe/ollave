@@ -212,6 +212,20 @@ barrel; the published `.d.ts` files that import peprn are
 `public/js/commands/**` and `lib/peprnApp.d.ts` only. `peprnIsNum` and the
 `cliArgs` JSDoc still contain the word.
 
+Follow-up after the phase (`364e164` to `b8bfab1`), measured at the end: 0
+type errors with the test files included (`yarn typecheck`; they had 25); 1275
+of 1275 tests in 73 files, in about 15 s. Phase 5 had made the suite take a
+minute: cutting the `lib/fetch` to lib-barrel edge left nothing to load the
+song-name word list unless `songUtil` happened to be imported, so every
+`initNewSong` in `duplicateImport.test.ts` waited out its 3 s cap. The loader
+now lives in `songNamesUtil`, beside the promise it settles. `window` state is
+published through `core/globalHost`, `lib/music` builds its piano only where
+Web Audio exists, and the tick interval is unref'd in node, so nothing in
+ollave needs a browser at import: 23 of the 45 exported subpaths import in
+plain node, and the other 22 stop inside `user-tables` 0.0.20 (all 45 pass
+against 0.0.21). `song init` and `song track init` work and are tested against
+the real tables.
+
 The brief, as written before the phase:
 
 - **Import-time side effects.** `ollave/lib/schemas` reaches `ui/elements` and
@@ -231,6 +245,11 @@ The brief, as written before the phase:
 
 The remaining work.
 
+0. `user-tables` 0.0.21 first (branch `node-import` in the `user-tables`
+   repo): `npm publish`, then here `yarn add user-tables@^0.0.21` and drop the
+   exclusion list in `src/lib/importHygiene.subpaths.test.ts`. The app needs
+   the same range: `^0.0.20` pins 0.0.20 exactly, and two ranges would install
+   two copies of the tables module.
 1. `master` merge (version is already `1.0.0` in `package.json`)
 2. `yarn ts-build && yarn js-build && yarn test`
 3. `npm publish` (OTP)
