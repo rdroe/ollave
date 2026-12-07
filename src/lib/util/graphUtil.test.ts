@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import {
   chordGraphCreate,
+  type ChordProgressionGraph,
   getPhaseChordNames,
   lookUpGraph,
 } from './graphUtil'
@@ -119,7 +120,9 @@ describe('chordGraphCreate', () => {
   it('reaches each seventh only over a dotted edge', () => {
     // the promotion rule that keeps `nextChord` output unchanged: sevenths are
     // colour available on top of the principal motion, never in place of it
-    const graph = chordGraphCreate('A', 'minor')
+    // the plain graph type: `formatted`, the result's self-reference, is not
+    // enumerable, but its type would otherwise join the iteration below
+    const graph: ChordProgressionGraph = chordGraphCreate('A', 'minor')
     const sevenths = ['Am7', 'Bm7b5', 'Dm7', 'E7', 'G#dim7']
     for (const [name, node] of Object.entries(graph)) {
       for (const edge of node.next) {
@@ -200,7 +203,7 @@ describe('chordGraphCreate', () => {
   })
 
   it('produces notes for every node and edge', () => {
-    const graph = chordGraphCreate('A', 'minor')
+    const graph: ChordProgressionGraph = chordGraphCreate('A', 'minor')
     Object.entries(graph).forEach(([name, node]) => {
       expect(node.translatedSource.notes.length, name).toBeGreaterThan(0)
       node.next.forEach((edge) => {

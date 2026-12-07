@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { nextChordDetail } from '../nextChord'
-import { chordGraphCreate } from './graphUtil'
+import { chordGraphCreate, type ChordProgressionGraph } from './graphUtil'
 
 // Characterization of the real major-key graph. Before this existed,
 // chordGraphCreate('C', 'major') silently built the MINOR chart on major
@@ -182,7 +182,9 @@ describe('major chord graph', () => {
 
   it('reaches each seventh only over a dotted edge', () => {
     // the promotion rule that keeps `nextChord` output unchanged
-    const graph = chordGraphCreate('C', 'major')
+    // the plain graph type: `formatted`, the result's self-reference, is not
+    // enumerable, but its type would otherwise join the iteration below
+    const graph: ChordProgressionGraph = chordGraphCreate('C', 'major')
     const sevenths = ['Cmaj7', 'Dm7', 'Fmaj7', 'G7', 'Bm7b5']
     for (const [name, node] of Object.entries(graph)) {
       for (const edge of node.next) {
@@ -260,7 +262,7 @@ describe('major chord graph', () => {
 
   it('resolves every node and every edge to non-empty notes', () => {
     for (const key of ['C', 'G', 'F#', 'Eb', 'A', 'Db']) {
-      const graph = chordGraphCreate(key, 'major')
+      const graph: ChordProgressionGraph = chordGraphCreate(key, 'major')
       // 25 before Stage M-B; +3 for the augmented-sixth trio (It6/Fr6/Ger6).
       // This loop is the guard that every one of them spells to real notes in
       // flat and sharp keys alike — Eb's Ger6 is Cb-Eb-Gb-A, Db's It6 is

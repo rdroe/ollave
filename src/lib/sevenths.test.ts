@@ -4,7 +4,10 @@ import type { ChordSuggestion } from './chordSuggestion'
 import { isChordFn } from './graphh'
 import { nextChord, nextChordDetail } from './nextChord'
 import { seventhOf, seventhSuggestions } from './sevenths'
-import { chordGraphCreate } from './util/graphUtil'
+import {
+  chordGraphCreate,
+  type ChordProgressionGraph,
+} from './util/graphUtil'
 
 /** compact `roman:name` view for comparing whole palettes */
 const shape = (suggestions: ChordSuggestion[]) =>
@@ -178,7 +181,9 @@ describe('the palette and the charts agree', () => {
       const paletteRomans = new Set(
         seventhSuggestions(tonic, scale).map((s) => s.roman)
       )
-      const graph = chordGraphCreate(tonic, scale)
+      // the plain graph type: `formatted`, the result's self-reference, is not
+      // enumerable, but its type would otherwise join the iteration below
+      const graph: ChordProgressionGraph = chordGraphCreate(tonic, scale)
       const seventhNodes = Object.values(graph).filter(
         (n) => n.translatedSource.notes.length === 4
       )

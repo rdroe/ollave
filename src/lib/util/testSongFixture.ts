@@ -31,6 +31,13 @@ export type TrackSpec = {
   phases: PhaseSpec[]
 }
 
+/**
+ * What seedSong takes. Annotate a shared fixture with it: left to inference, a
+ * spec whose phases carry different `notes` keys gets a union type that no
+ * longer fits `PhaseSpec`.
+ */
+export type SongSpec = { name?: string; tempo?: number; tracks: TrackSpec[] }
+
 export type SongFixture = {
   songId: number
   trackIds: number[]
@@ -126,9 +133,7 @@ const noteFor = (barId: string, note: string, idx: number) => {
  * library's own creation APIs so fixtures stay independent of the code under
  * test. Returns the ids needed to load and assert against it.
  */
-export const seedSong = async (
-  spec: { name?: string; tempo?: number; tracks: TrackSpec[] }
-): Promise<SongFixture> => {
+export const seedSong = async (spec: SongSpec): Promise<SongFixture> => {
   const songId = (await browser.userTables.add('song', {
     data: { name: spec.name ?? 'fixture song', tempo: spec.tempo ?? 120, 'track-ids': [] },
   })) as number

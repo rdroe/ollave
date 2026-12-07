@@ -28,6 +28,7 @@ import {
   readTrackRow,
   resetDb,
   seedSong,
+  type SongSpec,
 } from './util/testSongFixture'
 import {
   compileTracksToNotesByBar,
@@ -44,7 +45,7 @@ import {
  * halves: the load keeps all tracks, and a load/save round trip is lossless.
  */
 
-const twoTrackSpec = {
+const twoTrackSpec: SongSpec = {
   name: 'two track song',
   tracks: [
     {

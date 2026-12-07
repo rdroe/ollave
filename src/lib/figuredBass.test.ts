@@ -19,7 +19,10 @@ import type { Figure } from './graphData/types'
 import { nextChord, nextChordDetail } from './nextChord'
 import { isChordCsvArg, parseChordCsvArg } from './util/barsUtil'
 import { figuredVoicings } from './voiceLeading'
-import { chordGraphCreate } from './util/graphUtil'
+import {
+  chordGraphCreate,
+  type ChordProgressionGraph,
+} from './util/graphUtil'
 
 describe('figure -> bass tone mapping (A2)', () => {
   it('maps each figure to the chord tone it puts in the bass', () => {
@@ -339,7 +342,9 @@ describe('BLAST RADIUS — nextChord is unchanged by the inversions', () => {
       ['A', 'minor'],
       ['C', 'major'],
     ] as const) {
-      const graph = chordGraphCreate(tonic, scale)
+      // the plain graph type: `formatted`, the result's self-reference, is not
+      // enumerable, but its type would otherwise join the iteration below
+      const graph: ChordProgressionGraph = chordGraphCreate(tonic, scale)
       for (const [name, node] of Object.entries(graph)) {
         for (const edge of node.next) {
           expect(

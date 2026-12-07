@@ -141,7 +141,9 @@ const renderMidi = (
   const file = new Midi.File()
   ensureTracks(tracks, trackCount, tempo, file)
   addEvents(tracks, events, tempo, file, channels, programs)
-  return parseMidi(file.toBytes())
+  // jsmidgen's File#toBytes returns a binary string; @types/jsmidgen declares
+  // number[]
+  return parseMidi(file.toBytes() as unknown as string)
 }
 
 const on = (note: string, trackIdx: number, rel = 0): RelativeNote =>

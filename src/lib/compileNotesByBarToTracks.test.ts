@@ -16,7 +16,7 @@ vi.mock('./music', () => ({
 import { mem } from '../core/mem'
 
 import { loadAndInitSongAndTracks } from './fetch'
-import { resetDb, seedSong } from './util/testSongFixture'
+import { resetDb, seedSong, type SongSpec } from './util/testSongFixture'
 import {
   compileNotesByBarToTracks,
   compileTracksToNotesByBar,
@@ -28,7 +28,7 @@ import {
  * the owning track, prune bars the track still lists but the song no longer
  * has) so the loop can be restructured without changing what it does.
  */
-const twoTrackSpec = {
+const twoTrackSpec: SongSpec = {
   name: 'compile song',
   tracks: [
     {

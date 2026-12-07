@@ -34,6 +34,7 @@ import {
   readTrackRow,
   resetDb,
   seedSong,
+  type SongSpec,
 } from './util/testSongFixture'
 
 // initLoadedSong() clears .note-slider elements, so these suites need a
@@ -55,7 +56,7 @@ afterAll(() => {
  * by the wrong ids.
  */
 
-const twoTrackSpec = {
+const twoTrackSpec: SongSpec = {
   name: 'original',
   tracks: [
     {
