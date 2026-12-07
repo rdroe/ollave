@@ -41,6 +41,7 @@
     "madge": "^8.0.0",
     "nodemon": "^2.0.16",
     "typescript": "^5.0.0",
+    "vite-node": "^2",
     "vitest": "^2"
   },
   "exports": {
@@ -230,6 +231,7 @@
     "note": "echo \"first build typescript; then build javascript, which will work off of typescript output; at any time, build css. to understand the goal of the build, see main.js. main.js imports the results of the build.",
     "test": "vitest run",
     "test:watch": "vitest",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "ts-dev": "tsc -w",
     "ts-build": "tsc",
     "js-build": "node build.js",

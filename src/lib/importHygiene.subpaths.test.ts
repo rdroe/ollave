@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -7,10 +7,11 @@ import { dirname, join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 /**
- * The ollave subpaths the app imports, each loaded from source by vite-node
- * in a fresh node process with none of test/setup.ts, so no `window`, no
- * IndexedDB and no CustomEvent. This is not the built output: public/js
- * keeps extensionless relative imports, which only a bundler resolves. importHygiene.test.ts runs under that setup and so cannot see a
+ * Every subpath in the package's exports map, each loaded from source by
+ * vite-node in a fresh node process with none of test/setup.ts, so no
+ * `window`, no IndexedDB and no CustomEvent. This is not the built output:
+ * public/js keeps extensionless relative imports, which only a bundler
+ * resolves. importHygiene.test.ts runs under that setup and so cannot see a
  * module that touches `window` at import time; this file can.
  *
  * A module passes when its import resolves, `window` is still undefined
@@ -18,70 +19,71 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
  * hang this guards against: an import that leaves a timer or handle open
  * passes every check and never returns.
  *
- * Not listed, because they still reach a browser global at import time and
- * cannot stop without a redesign: anything that reaches `user-tables` (its
- * browser entry reads `window` at module scope), `lib/music` (Tone.js), or
- * `core/observables/masterTicksObservable` (publishes and reads its tick state
- * on `window`). That covers the lib, core, commands, subscribers and
- * barTemplates barrels.
+ * The subpaths come from package.json, so a new export is covered without
+ * being listed here.
  */
-const SUBPATHS = [
-  'lib/schemas',
-  'lib/barTemplates/schemas',
-  'lib/mapSongToTicks',
-  'lib/util/graphUtil',
-  'lib/util/chordContextUtil',
-  'lib/util/constantsUtil',
-  'lib/util/common',
-  'lib/trackResolve',
-  'lib/partWriting',
-  'lib/harmonicFunction',
-  'lib/cadence',
-  'lib/spans',
-  'lib/sequences',
-  'lib/scaleList',
-  'lib/instrumentSamples',
-  'lib/graphh',
-  'lib/graphData/types',
-  'lib/gmPrograms',
-  'lib/chordSuggestion',
-  'lib/shared/phaseSchedule',
+const ROOT = resolve(__dirname, '../..')
+
+type ExportTarget = string | { default: string }
+const exportsMap: Record<string, ExportTarget> = JSON.parse(
+  readFileSync(join(ROOT, 'package.json'), 'utf8')
+).exports
+
+// './lib/schemas' is built to './public/js/lib/schemas.js', from src/lib/schemas
+const EXPORTED = Object.entries(exportsMap)
+  .filter(([specifier]) => specifier !== './package.json')
+  .map(([, target]) =>
+    (typeof target === 'string' ? target : target.default)
+      .replace(/^\.\/public\/js\//, '')
+      .replace(/\.js$/, '')
+  )
+
+/**
+ * These reach `user-tables`, and 0.0.20 reads `window` at module scope
+ * (`!window?.location` throws where no `window` is declared). Nothing in
+ * ollave stops them importing: with user-tables 0.0.21 they all pass and this
+ * list goes away.
+ */
+const BLOCKED_BY_USER_TABLES = [
+  'commands/index',
+  'core/index',
+  'lib/addChord',
+  'lib/barTemplates',
+  'lib/barTemplates/applyTemplate',
+  'lib/barTemplates/compile',
+  'lib/barTemplates/fetch',
+  'lib/barTemplates/propagate',
+  'lib/composeProgression',
+  'lib/fetch',
+  'lib/helpers',
+  'lib/index',
+  'lib/nextChord',
+  'lib/songApi',
+  'lib/trackInstruments',
+  'lib/trackMute',
+  'lib/util/barsUtil',
+  'lib/util/index',
+  'lib/util/notesUtil',
+  'lib/util/schemaUtil',
+  'lib/util/songUtil',
+  'subscribers/index',
 ]
 
-const ROOT = resolve(__dirname, '../..')
-// vite-node is not a declared dependency; vitest depends on it, so resolve it
-// from vitest's own location rather than trusting a hoisted .bin link
-const resolveViteNode = () => {
-  const fromVitest = createRequire(
-    createRequire(join(ROOT, 'package.json')).resolve('vitest/package.json')
-  )
-  try {
-    const pkgJson = fromVitest.resolve('vite-node/package.json')
-    const bin: unknown = fromVitest(pkgJson).bin
-    const rel =
-      typeof bin === 'string'
-        ? bin
-        : bin && typeof bin === 'object' && 'vite-node' in bin
-          ? bin['vite-node']
-          : undefined
-    if (typeof rel !== 'string') throw new Error('vite-node has no bin')
-    return join(dirname(pkgJson), rel)
-  } catch (e) {
-    throw new Error(
-      `importHygiene.subpaths needs vite-node, which vitest brings in; ` +
-        `could not find it from vitest's location: ${e}`
-    )
-  }
-}
-let VITE_NODE = ''
+const SUBPATHS = EXPORTED.filter(
+  (subpath) => !BLOCKED_BY_USER_TABLES.includes(subpath)
+)
+
 const EXIT_WITHIN_MS = 20_000
 const MARKER = 'IMPORT_HYGIENE_OK '
 
+let viteNode = ''
 let dir = ''
 let probe = ''
 
 beforeAll(() => {
-  VITE_NODE = resolveViteNode()
+  const require = createRequire(join(ROOT, 'package.json'))
+  const pkgJson = require.resolve('vite-node/package.json')
+  viteNode = join(dirname(pkgJson), require(pkgJson).bin['vite-node'])
   dir = mkdtempSync(join(tmpdir(), 'ollave-import-hygiene-'))
   probe = join(dir, 'probe.mts')
   writeFileSync(
@@ -102,7 +104,7 @@ const importInPlainNode = (modulePath: string) =>
     (done) => {
       let output = ''
       let hung = false
-      const args = [VITE_NODE, '--root', ROOT, probe]
+      const args = [viteNode, '--root', ROOT, probe]
       const child = spawn(process.execPath, args, {
         cwd: ROOT,
         env: { ...process.env, IMPORT_HYGIENE_MODULE: modulePath },
@@ -120,7 +122,13 @@ const importInPlainNode = (modulePath: string) =>
     }
   )
 
-describe('app subpaths import without browser globals', () => {
+describe('exported subpaths import without browser globals', () => {
+  it('excludes only subpaths that are still exported', () => {
+    expect(
+      BLOCKED_BY_USER_TABLES.filter((subpath) => !EXPORTED.includes(subpath))
+    ).toEqual([])
+  })
+
   it.concurrent.each(SUBPATHS)(
     'imports %s without window and exits',
     async (subpath) => {
