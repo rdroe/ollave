@@ -3,6 +3,7 @@ import { Observer, Subject } from 'rxjs'
 // getDebugLgger removed - not used by web app
 import { mem, Mem } from '../mem'
 import { compilationObservable } from '../observables'
+import { globalHost } from '../globalHost'
 
 // declare window type a window property for the compilation subject
 declare global {
@@ -12,7 +13,7 @@ declare global {
   }
 }
 
-window.compilationSubject = new Subject<any>()
+globalHost.compilationSubject = new Subject<any>()
 // log functionality removed - not used by web app
 function makeCompilationSubscribe_<RetType>(obj: {
   name: string
@@ -25,7 +26,7 @@ function makeCompilationSubscribe_<RetType>(obj: {
   let prev: RetType | null = null
   let prevStr: string | null = null
   const subscribe = (subscriber: Observer<RetType>) => {
-    const subjectUnsubscribe = window.compilationSubject.subscribe({
+    const subjectUnsubscribe = globalHost.compilationSubject.subscribe({
       next: (_: number) => {
         // log removed - not used by web app
         const newVal = obj.selector(mem())
@@ -67,9 +68,9 @@ function makeCompilationSubscribe_<RetType>(obj: {
   }
   return subscribe
 }
-window.makeCompilationSubscribe_ = makeCompilationSubscribe_
+globalHost.makeCompilationSubscribe_ = makeCompilationSubscribe_
 setTimeout(() => {
-  compilationObservable.subscribe(window.compilationSubject)
+  compilationObservable.subscribe(globalHost.compilationSubject)
 }, 1000)
 
-export const makeCompilationSubscribe = window.makeCompilationSubscribe_
+export const makeCompilationSubscribe = globalHost.makeCompilationSubscribe_

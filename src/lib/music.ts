@@ -1,4 +1,5 @@
 import * as tone from 'tone'
+import { globalHost } from '../core/globalHost'
 
 export type Triad = [
     note: string,
@@ -59,14 +60,21 @@ import {
 } from './instrumentSamples'
 import type { Sounder } from './sounderTypes'
 
+// Tone builds instruments only where the Web Audio API exists. Every browser
+// has it, so there the piano is built and loaded at import exactly as before;
+// without it (node, server rendering) the module still imports, with no piano.
+const canBuildInstruments = typeof AudioBuffer !== 'undefined'
+
 // First trigger loading of the piano samples
 // When the instance is initialized the "loaded" property will be set to true
 // BUT . . . then we need to wait for the samples to be actually loaded.
-const piano = new Piano({
-    velocities: 2,
-    url: AUDIO_BASE,
-})
-piano.load()
+const piano = canBuildInstruments
+    ? new Piano({
+          velocities: 2,
+          url: AUDIO_BASE,
+      })
+    : null
+piano?.load()
 
 // The samples loaded promise will resolve when the piano really is ready (all samples are loaded)
 let resolveAllSamplesLoadedPromise: (() => void) | null = null
@@ -79,7 +87,9 @@ const allSamplesLoadedPromise = new Promise<void>((resolve) => {
 })
 
 let allLoadedTimeout: NodeJS.Timeout | null = null
-if (allLoadedTimeout === null) {
+// no piano, nothing to wait for: an interval here would also keep a node
+// process from exiting
+if (piano && allLoadedTimeout === null) {
     allLoadedTimeout = setInterval(() => {
         if (piano.loaded) {
             if (allLoadedTimeout) clearInterval(allLoadedTimeout)
@@ -90,10 +100,10 @@ if (allLoadedTimeout === null) {
 
 const pianoSounder: Sounder = {
     keyDown: ({ note, time, velocity }) =>
-        piano.keyDown({ note, time, velocity }),
-    keyUp: ({ note, time }) => piano.keyUp({ note, time }),
+        piano?.keyDown({ note, time, velocity }),
+    keyUp: ({ note, time }) => piano?.keyUp({ note, time }),
     connect: () => {
-        piano.toDestination()
+        piano?.toDestination()
     },
     isLoaded: () => allSamplesLoadedResolved,
 }
@@ -180,7 +190,7 @@ const playMusic = async (json: Triad[]) => {
         // note-lag instrumentation: this keyDown is the deepest JS moment
         // before audio (Tone sounds it +t2 s later). Hook installed by
         // core/observables/songObservables; optional so lib stays decoupled.
-        ;(window as any).__noteLagMarkSounded?.(note)
+        globalHost.__noteLagMarkSounded?.(note)
     })
 
     return json
@@ -191,7 +201,7 @@ const playMusic = async (json: Triad[]) => {
 let didRunInit = false
 const initOnUserAction = async () => {
     if (didRunInit) return Promise.resolve({})
-    piano.toDestination()
+    piano?.toDestination()
     Object.values(samplerSounders).forEach((s) => s?.connect())
     connectGmSounders()
     await tone.start().catch((err) => {

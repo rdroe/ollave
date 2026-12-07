@@ -19,6 +19,7 @@ import {
   resumeRealtimeTick,
   updateExportableTick,
 } from './masterTicksObservable'
+import { globalHost } from '../globalHost'
 
 export const getSongName = () => {
   const song = mem()?.song?.name || ''
@@ -236,8 +237,8 @@ declare global {
     __noteLagMarkSounded: (note: string) => void
   }
 }
-window.__noteLag = noteLag
-window.__noteLagMarkSounded = (note: string) => {
+globalHost.__noteLag = noteLag
+globalHost.__noteLagMarkSounded = (note: string) => {
   const queue = pendingByNote.get(note)
   const entry = queue?.shift()
   if (!entry) return
@@ -261,7 +262,7 @@ const recordNoteTrigger = (note: string, tick: number, aheadMs = 0) => {
     // time plus the scheduling offset. lagMs stays "sounded minus due":
     // negative/zero while the scheduler is healthy, positive only when the
     // main thread stalled past the lookahead horizon.
-    intendedAt: (window.__tickIntendedAt ?? triggeredAt) + aheadMs,
+    intendedAt: (globalHost.__tickIntendedAt ?? triggeredAt) + aheadMs,
     triggeredAt,
     soundedAt: null,
     lagMs: null,

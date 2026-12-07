@@ -23,6 +23,7 @@ import {
 } from './noteValidationUtil'
 import { getAllPhaseBars } from './phaseNotesUtil'
 import { tagEntriesCompare } from './tagsUtil'
+import { globalHost } from '../../core/globalHost'
 
 const allChordTypes = ChordType.all()
 export const isRestArg = (arg: unknown) => {
@@ -497,5 +498,5 @@ declare global {
     ) => void
   }
 }
-window.copyBarNotesToEndOfPhase = copyBarNotesToEndOfPhase_
-export const copyBarNotesToEndOfPhase = window.copyBarNotesToEndOfPhase
+globalHost.copyBarNotesToEndOfPhase = copyBarNotesToEndOfPhase_
+export const copyBarNotesToEndOfPhase = globalHost.copyBarNotesToEndOfPhase

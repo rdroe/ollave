@@ -1,3 +1,4 @@
+import { globalHost } from './globalHost'
 import type { Mem } from './types'
 
 export type { Mem }
@@ -44,12 +45,8 @@ declare global {
     mem__: Mem
   }
 }
-// guarded so the module can be imported outside a browser (node, workers);
-// in a browser this runs exactly as before
-if (typeof window !== 'undefined') {
-  window.mem__ = mem_
-}
-export const mem: () => Mem = () => window.mem__
+globalHost.mem__ = mem_
+export const mem: () => Mem = () => globalHost.mem__
 
 export const getNoteById = (noteId: string) => {
   const note = Object.values(mem().notesByBar)

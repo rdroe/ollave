@@ -8,8 +8,9 @@ import {
   saveSongAndTracks,
 } from '../../lib/util/schemaUtil'
 import { mem } from '../mem'
+import { globalHost } from '../globalHost'
 
-const compileEventTarget = new window.EventTarget()
+const compileEventTarget = new EventTarget()
 const onCompileCallbacks: ((
   map: MidiMap,
   phaseAndBarStartAndEndTicks: {
@@ -23,7 +24,7 @@ const compilationObservable_ = new Observable<MidiMap>((subscriber) => {
     subscriber.next(mem())
   })
 })
-;(window as any).compilationObservable_ =
+;(globalHost as any).compilationObservable_ =
   compilationObservable_ as Observable<MidiMap>
 
 export const compilationObservable = compilationObservable_
@@ -50,9 +51,9 @@ declare global {
     setLatestMap: (mapProm: Promise<MidiMappingResult>) => Promise<MidiMap>
   }
 }
-window.setLatestMap = setLatestMap_
+globalHost.setLatestMap = setLatestMap_
 
-export const setLatestMap = window.setLatestMap
+export const setLatestMap = globalHost.setLatestMap
 
 export const runOnCompilation = (
   fn: (

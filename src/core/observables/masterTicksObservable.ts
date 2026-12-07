@@ -13,6 +13,7 @@ import {
   THIRTY_SECOND,
   tickCounts,
 } from '../../lib/util/constantsUtil'
+import { globalHost } from '../globalHost'
 
 /*
 The formula is 60000 / (BPM * PPQ) (milliseconds).
@@ -83,7 +84,7 @@ declare global {
     __tickIntendedAt: number
   }
 }
-window.realtimeTickRef = {
+globalHost.realtimeTickRef = {
   tick: 0,
   running: false,
   mode: false,
@@ -91,13 +92,13 @@ window.realtimeTickRef = {
 
 export const updateRealtimeTick = () => {
   if (
-    !window.realtimeTickRef.running ||
-    typeof window.realtimeTickRef.tick !== 'number'
+    !globalHost.realtimeTickRef.running ||
+    typeof globalHost.realtimeTickRef.tick !== 'number'
   ) {
     return
   }
   // ;(window as any).realtimeTick += 1
-  window.realtimeTickRef.tick += 1
+  globalHost.realtimeTickRef.tick += 1
 }
 // True while the user has explicitly paused (the Realtime Paused checkbox).
 // Distinguishes user intent from the engine's auto-start on play: without
@@ -107,17 +108,17 @@ let realtimePausedExplicitly = false
 
 export const startRealtimeTick = () => {
   realtimePausedExplicitly = false
-  window.realtimeTickRef.running = true
-  if (window.realtimeTickRef.tick < window.expTick) {
-    window.realtimeTickRef.tick = window.expTick
+  globalHost.realtimeTickRef.running = true
+  if (globalHost.realtimeTickRef.tick < globalHost.expTick) {
+    globalHost.realtimeTickRef.tick = globalHost.expTick
   }
 }
 export const stopRealtimeTick = () => {
   realtimePausedExplicitly = true
-  window.realtimeTickRef.running = false
+  globalHost.realtimeTickRef.running = false
   // set the exportable tick to the realtime tick so that notes don't overlap when the user resumes the song
-  if (window.expTick < window.realtimeTickRef.tick) {
-    window.expTick = window.realtimeTickRef.tick
+  if (globalHost.expTick < globalHost.realtimeTickRef.tick) {
+    globalHost.expTick = globalHost.realtimeTickRef.tick
   }
 }
 /** Engine auto-start (play): runs the realtime clock unless the user has it
@@ -131,13 +132,13 @@ export const resumeRealtimeTick = () => {
  * registering a user pause. Boot's start/stop priming used stopRealtimeTick,
  * which marked every page load as "user paused" and blocked all recording. */
 export const suspendRealtimeTick = () => {
-  window.realtimeTickRef.running = false
+  globalHost.realtimeTickRef.running = false
 }
 export const setRealtimeMode = (mode: boolean) => {
-  window.realtimeTickRef.mode = mode
+  globalHost.realtimeTickRef.mode = mode
   if (mode) {
-    if (window.realtimeTickRef.tick < window.expTick) {
-      window.realtimeTickRef.tick = window.expTick
+    if (globalHost.realtimeTickRef.tick < globalHost.expTick) {
+      globalHost.realtimeTickRef.tick = globalHost.expTick
     }
     // Mode-on starts the take clock immediately (jam chords record without
     // playback ever running) — unless the user has it explicitly paused.
@@ -151,25 +152,25 @@ export const setRealtimeMode = (mode: boolean) => {
   }
 }
 export const realtimeTick = () => {
-  return window.realtimeTickRef.tick
+  return globalHost.realtimeTickRef.tick
 }
 export const realtimeMode = () => {
-  return window.realtimeTickRef.mode
+  return globalHost.realtimeTickRef.mode
 }
 /** False while "Realtime Paused": the realtime clock is frozen. */
 export const realtimeRunning = () => {
-  return window.realtimeTickRef.running
+  return globalHost.realtimeTickRef.running
 }
 
-window.expTick = 0
+globalHost.expTick = 0
 export const updateExportableTick = () => {
-  window.expTick += 1
+  globalHost.expTick += 1
 }
 export const setExportableTick = (tick: number) => {
-  window.expTick = tick
+  globalHost.expTick = tick
 }
 export const exportableTick = () => {
-  return window.expTick
+  return globalHost.expTick
 }
 
 // should be changeable in the future.
@@ -178,16 +179,16 @@ export const trackTempo = 120
 const airSpeedRef_ = {
   air: START_SPEED,
 }
-window.airSpeedRef = airSpeedRef_
+globalHost.airSpeedRef = airSpeedRef_
 
 export const setAirSpeed = (speedFloat: number) => {
   // 4-decimal precision: tenth-rounding quantized tempo into ~10% steps
   // (e.g. 126bpm -> air 1.1077 -> 1.1 -> plays as ~132bpm).
-  window.airSpeedRef.air = roundTo4(speedFloat)
+  globalHost.airSpeedRef.air = roundTo4(speedFloat)
 }
 
 export const airSpeed = () => {
-  return roundTo4(window.airSpeedRef.air)
+  return roundTo4(globalHost.airSpeedRef.air)
 }
 
 const MODE: 'air' | 'paper' = 'air'
@@ -246,7 +247,7 @@ type TimeMarker = [time: number, quotient: number]
 
 const midiTicksQueue: number[] = [0]
 export let curr: TimeMarker = [0, midiTicksQueue[midiTicksQueue.length - 1]]
-window.curr = curr
+globalHost.curr = curr
 
 // Wall-clock-anchored tick emission.
 //
@@ -283,18 +284,22 @@ export const masterTicksObservable = new Observable(function subscribe(
     }
     while (lastEmitted < target) {
       lastEmitted++
-      if (window.realtimeTickRef.running && window.realtimeTickRef.mode) {
+      if (globalHost.realtimeTickRef.running && globalHost.realtimeTickRef.mode) {
         updateRealtimeTick()
       }
       // The wall time this tick SHOULD have occurred, derived from the
       // fractional accumulator (exact under tempo changes and catch-up
       // bursts). Side channel for note-lag instrumentation: emission is
       // synchronous, so downstream subscribers read it for their tick.
-      window.__tickIntendedAt = now - (tickFloat - lastEmitted) * msPer
+      globalHost.__tickIntendedAt = now - (tickFloat - lastEmitted) * msPer
       subscriber.next(lastEmitted)
       curr = [now, lastEmitted]
     }
   }, 1)
+  // masterTicksSubject subscribes when it is imported, and in node a live
+  // interval keeps the process from exiting. A browser hands back a number, so
+  // there this does nothing.
+  if (typeof intervalId === 'object') intervalId.unref()
 
   return function unsubscribe() {
     clearInterval(intervalId)
