@@ -221,10 +221,10 @@ song-name word list unless `songUtil` happened to be imported, so every
 now lives in `songNamesUtil`, beside the promise it settles. `window` state is
 published through `core/globalHost`, `lib/music` builds its piano only where
 Web Audio exists, and the tick interval is unref'd in node, so nothing in
-ollave needs a browser at import: 23 of the 45 exported subpaths import in
-plain node, and the other 22 stop inside `user-tables` 0.0.20 (all 45 pass
-against 0.0.21). `song init` and `song track init` work and are tested against
-the real tables.
+ollave needs a browser at import. With `user-tables` 0.0.21, which fixes its
+own two import-time failures, all 45 exported subpaths import in plain node
+(1296 tests, about 19 s). `song init` and `song track init` work and are
+tested against the real tables.
 
 The brief, as written before the phase:
 
@@ -245,11 +245,9 @@ The brief, as written before the phase:
 
 The remaining work.
 
-0. `user-tables` 0.0.21 first (branch `node-import` in the `user-tables`
-   repo): `npm publish`, then here `yarn add user-tables@^0.0.21` and drop the
-   exclusion list in `src/lib/importHygiene.subpaths.test.ts`. The app needs
-   the same range: `^0.0.20` pins 0.0.20 exactly, and two ranges would install
-   two copies of the tables module.
+0. Done 2026-12-08: `user-tables` 0.0.21 is on npm and is the range required
+   here. The app needs the same range: `^0.0.20` pins 0.0.20 exactly, and two
+   ranges would install two copies of the tables module.
 1. `master` merge (version is already `1.0.0` in `package.json`)
 2. `yarn ts-build && yarn js-build && yarn test`
 3. `npm publish` (OTP)

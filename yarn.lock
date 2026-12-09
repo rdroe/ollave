@@ -3508,7 +3508,7 @@ __metadata:
     tonal: "npm:^5.0.0"
     tone: "npm:14.6.1"
     typescript: "npm:^5.0.0"
-    user-tables: "npm:^0.0.20"
+    user-tables: "npm:^0.0.21"
     vite-node: "npm:^2"
     vitest: "npm:^2"
     webmidi: "npm:2.*"
@@ -4719,16 +4719,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"user-tables@npm:^0.0.20":
-  version: 0.0.20
-  resolution: "user-tables@npm:0.0.20"
+"user-tables@npm:^0.0.21":
+  version: 0.0.21
+  resolution: "user-tables@npm:0.0.21"
   dependencies:
     dexie: "npm:^4.0.8"
     dexie-react-hooks: "npm:^1.1.6"
     fake-indexeddb: "npm:^5.0.1"
     typescript: "npm:^5.5.3"
     zod: "npm:^4.1.5"
-  checksum: 5cdfa9b5a48a3a0364d8555e729e731986cbd3f697d7498d8646c4580a03df2448aa6a1cdd4b152d2df357eb4d5594659374c896e338f36c0b698b0bfd9a1ad2
+  checksum: 57470a0b354ce1f5bfd279acf930589d9e84f5b9965dbb6eb491793759295c110f6c39d7e708696e17f941e180c46c35f76154f19027312026f44729e64cd2d2
   languageName: node
   linkType: hard
 

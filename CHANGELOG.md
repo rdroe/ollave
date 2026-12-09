@@ -87,10 +87,10 @@ re-exported from `ollave/lib/util` (or `util` on `ollave/lib`).
   exists, `lib/audioHost` no longer assumes a `window`, and the tick engine's
   interval no longer keeps a node process alive. In test mode `makeNoteByBar`
   loads `ui/note/startEnd` lazily.
-- 23 of the 45 exported subpaths load from source under vite-node, or through
-  a bundler, with no browser globals; `src/lib/importHygiene.subpaths.test.ts`
-  checks every exports entry. The other 22 stop inside `user-tables` 0.0.20,
-  which reads `window` at module scope, and nowhere in ollave.
+- All 45 exported subpaths load from source under vite-node, or through a
+  bundler, with no browser globals; `src/lib/importHygiene.subpaths.test.ts`
+  checks every exports entry. This needs `user-tables` 0.0.21, now the
+  required version: 0.0.20 read `window` at module scope.
 - Importing `ollave/core` alone no longer evaluates the `ollave/lib` barrel.
 - `lib/fetch` starts the song-name word list itself, through
   `lib/util/songNamesUtil`. It used to get it only because the lib barrel

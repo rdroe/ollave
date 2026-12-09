@@ -20,7 +20,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
  * passes every check and never returns.
  *
  * The subpaths come from package.json, so a new export is covered without
- * being listed here.
+ * being listed here. None is excluded. Most of them reach `user-tables`, which
+ * has to be 0.0.21 or later: 0.0.20 read `window` at module scope.
  */
 const ROOT = resolve(__dirname, '../..')
 
@@ -30,48 +31,13 @@ const exportsMap: Record<string, ExportTarget> = JSON.parse(
 ).exports
 
 // './lib/schemas' is built to './public/js/lib/schemas.js', from src/lib/schemas
-const EXPORTED = Object.entries(exportsMap)
+const SUBPATHS = Object.entries(exportsMap)
   .filter(([specifier]) => specifier !== './package.json')
   .map(([, target]) =>
     (typeof target === 'string' ? target : target.default)
       .replace(/^\.\/public\/js\//, '')
       .replace(/\.js$/, '')
   )
-
-/**
- * These reach `user-tables`, and 0.0.20 reads `window` at module scope
- * (`!window?.location` throws where no `window` is declared). Nothing in
- * ollave stops them importing: with user-tables 0.0.21 they all pass and this
- * list goes away.
- */
-const BLOCKED_BY_USER_TABLES = [
-  'commands/index',
-  'core/index',
-  'lib/addChord',
-  'lib/barTemplates',
-  'lib/barTemplates/applyTemplate',
-  'lib/barTemplates/compile',
-  'lib/barTemplates/fetch',
-  'lib/barTemplates/propagate',
-  'lib/composeProgression',
-  'lib/fetch',
-  'lib/helpers',
-  'lib/index',
-  'lib/nextChord',
-  'lib/songApi',
-  'lib/trackInstruments',
-  'lib/trackMute',
-  'lib/util/barsUtil',
-  'lib/util/index',
-  'lib/util/notesUtil',
-  'lib/util/schemaUtil',
-  'lib/util/songUtil',
-  'subscribers/index',
-]
-
-const SUBPATHS = EXPORTED.filter(
-  (subpath) => !BLOCKED_BY_USER_TABLES.includes(subpath)
-)
 
 const EXIT_WITHIN_MS = 20_000
 const MARKER = 'IMPORT_HYGIENE_OK '
@@ -123,12 +89,6 @@ const importInPlainNode = (modulePath: string) =>
   )
 
 describe('exported subpaths import without browser globals', () => {
-  it('excludes only subpaths that are still exported', () => {
-    expect(
-      BLOCKED_BY_USER_TABLES.filter((subpath) => !EXPORTED.includes(subpath))
-    ).toEqual([])
-  })
-
   it.concurrent.each(SUBPATHS)(
     'imports %s without window and exits',
     async (subpath) => {
