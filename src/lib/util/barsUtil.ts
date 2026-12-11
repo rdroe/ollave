@@ -385,9 +385,11 @@ export const copyBarNotesWithNoteIdsAndGroupIds = (
       })
     : allSourceNotes
 
+  // A note may be in no group (see subscribers/subscribeToIds groupIdOf); it
+  // is copied as it is, the same way a note with no layer is.
   const uniqueNoteGroupIds = [
-    ...new Set(sourceBarNotes.map((note) => note.tagsObj.groupId[0])),
-  ]
+    ...new Set(sourceBarNotes.map((note) => note.tagsObj?.groupId?.[0])),
+  ].filter((groupId) => groupId !== undefined && groupId !== null)
   const replacmentNoteGroupIds = z.record(z.string(), z.string()).parse(
     Object.fromEntries(
       uniqueNoteGroupIds.map((groupId) => {
@@ -411,13 +413,18 @@ export const copyBarNotesWithNoteIdsAndGroupIds = (
     if (!clonedNote) {
       throw new Error(`could not clone note in ${sourceBarTag}`)
     }
-    const noteGroupId = z.string().parse(note.tagsObj.groupId[0])
+    const noteGroupId = z
+      .string()
+      .or(z.undefined())
+      .parse(note.tagsObj?.groupId?.[0] ?? undefined)
     const noteLayerId = z
       .string()
       .or(z.undefined())
       .parse(note.tagsObj?.layer?.[0])
 
-    clonedNote.tagsObj.groupId = [replacmentNoteGroupIds[noteGroupId]]
+    if (noteGroupId !== undefined) {
+      clonedNote.tagsObj.groupId = [replacmentNoteGroupIds[noteGroupId]]
+    }
     if (noteLayerId) {
       clonedNote.tagsObj.layer = [replacmentLayerIds[noteLayerId]]
     }

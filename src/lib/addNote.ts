@@ -26,7 +26,9 @@ export const addNoteToBar = async (
   const tags = unparseTagEntries(tagsIn)
   if (!barObj) {
     if (phaseName) {
-      phaseCount(phaseName, barNumber + 1, true)
+      // Awaited: for a phase that does not exist yet the bars are only there
+      // once its row is written.
+      await phaseCount(phaseName, barNumber + 1, true)
       barObj = mem().notesByBar[barName]
     }
     if (!barObj) {
@@ -61,6 +63,15 @@ export const addNoteToBar = async (
   // for hand-added ones, and the bar is already known from `barName`.
   if (typeof getTagData(tagsIn, 'barId')?.[0] !== 'string') {
     tags.push(`barId=${barName}`)
+  }
+
+  // `groupId` is how the UI reaches a note: a bar lists its groups and a group
+  // lists its notes (subscribers/subscribeToIds). addChord passes one id shared
+  // by the chord's notes; a note added on its own is a group of one. Without
+  // it the note sounded but belonged to no group.
+  const suppliedGroupId = getTagData(tagsIn, 'groupId')?.[0]
+  if (suppliedGroupId === undefined || suppliedGroupId === null) {
+    tags.push(`groupId=${randId('', 6)}`)
   }
 
   const noteObj = makeNoteByBar(note, tags)

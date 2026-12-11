@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/shallow'
 
 import { mem, Mem } from '../core/mem'
 import { makeCompilationSubscribe } from '../core/subjects/compilationSubject'
+import type { NoteByBar } from '../lib/schemas'
 import { addSongLoadCallback } from '../lib/util/songUtil'
 
 type NoteAndGroupIds = {
@@ -44,14 +45,30 @@ type NoteAndGroupIds = {
   }
 }
 
+/**
+ * A note's group id, or undefined for a note in no group.
+ *
+ * Not every note has one: the `addNote` command used to add notes without a
+ * `groupId`, and existing songs hold them. Those notes are listed by bar and
+ * by id and belong to no group. These lookups are rebuilt on every compile and
+ * during render, so reading `groupId[0]` unguarded was an uncaught error in
+ * the page for any song holding such a note.
+ *
+ * A hand-typed numeric id (`groupId=7`) is parsed as a number; it is keyed by
+ * its text, as `arrange` already treats it.
+ */
+const groupIdOf = (note: NoteByBar): string | undefined => {
+  const groupId = note.tagsObj.groupId?.[0]
+  return groupId === undefined || groupId === null ? undefined : String(groupId)
+}
+
 const buildGroupsByBar = (mem: Mem) => {
   return Object.keys(mem.notesByBar).reduce(
     (acc, barId) => {
-      const allGroupIds = mem.notesByBar[barId].map(
-        (note) => note.tagsObj.groupId[0]
-      )
-      const uniqueGroupIds = [...new Set(allGroupIds)]
-      acc[barId] = z.array(z.string()).parse(uniqueGroupIds)
+      const allGroupIds = mem.notesByBar[barId]
+        .map(groupIdOf)
+        .filter((groupId): groupId is string => groupId !== undefined)
+      acc[barId] = [...new Set(allGroupIds)]
       return acc
     },
     {} as { [barId: string]: string[] }
@@ -97,19 +114,21 @@ const buildNotesByGroupId = (mem: Mem) => {
   return Object.keys(mem.notesByBar).reduce(
     (acc, barId) => {
       mem.notesByBar[barId].forEach((note) => {
-        if (!acc[z.string().parse(note.tagsObj.groupId[0])]) {
-          acc[z.string().parse(note.tagsObj.groupId[0])] = []
+        const groupId = groupIdOf(note)
+        if (groupId === undefined) {
+          return
         }
-        acc[z.string().parse(note.tagsObj.groupId[0])].push(
-          z.string().parse(note.tagsObj.noteId[0])
-        )
+        if (!acc[groupId]) {
+          acc[groupId] = []
+        }
+        acc[groupId].push(z.string().parse(note.tagsObj.noteId[0]))
       })
       return acc
     },
     {} as { [groupId: string]: string[] }
   )
 }
-const buildNoteAndGroupIdsStore = (mem: Mem): NoteAndGroupIds => {
+export const buildNoteAndGroupIdsStore = (mem: Mem): NoteAndGroupIds => {
   const groupsByBar = buildGroupsByBar(mem)
   const notesByBarObj = notesByBar(mem)
   const notesByGroupId = buildNotesByGroupId(mem)

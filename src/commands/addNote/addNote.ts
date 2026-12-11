@@ -45,7 +45,10 @@ const addNote: Module = {
       )
     }
     if (!phaseExists(phaseName)) {
-      phaseCount(phaseName, parseInt(barIndex) + 1, true)
+      // Awaited: creating a phase writes its row first, and the bars only
+      // exist once that resolves. Unawaited, the first note into a new phase
+      // failed with "Bar ... not found".
+      await phaseCount(phaseName, parseInt(barIndex) + 1, true)
     }
     if (!Array.isArray(tags) || !isStringArray(tags)) {
       throw new Error('Tags must be a string array')

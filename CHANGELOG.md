@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Fixed — notes added with `addNote`
+
+- `addNote` added a note that belonged to no group, and the id lookups behind
+  `useSubscribeToIds` threw on any note without a `groupId`: an uncaught error
+  in the page. A note added on its own is now a group of one.
+- Notes without a `groupId` that are already saved in songs no longer break
+  those lookups, nor `copy bar`, `copy bars` and `copy phase`. They are listed
+  by bar and by id, belong to no group, and are copied as they are.
+- The first `addNote` into a phase that did not exist yet failed with
+  `Bar <phase>:<n> not found`. The phase is now created before the note is
+  added.
+
 ## 1.0.0
 
 ### Changed — peprn 0.4.12 → 1.0.0
