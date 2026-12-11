@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## 1.0.1
 
 ### Fixed — notes added with `addNote`
 
